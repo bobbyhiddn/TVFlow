@@ -1,0 +1,6 @@
+__pycache__/
+# Your apps and their data stay on your computer. So do the key and the settings.
+/apps/
+/state/
+/shots/
+/tv.png

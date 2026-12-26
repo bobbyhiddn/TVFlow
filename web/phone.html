@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TVFlow remote</title><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/app/style.css"></head>
+<body class="phone"><h1 id="name"></h1><p id="status" role="status">Connecting…</p>
+<div id="screens" role="group" aria-label="Screens"></div>
+<div id="mini"><iframe src="/tv" title="Small copy of the TV screen" tabindex="-1"></iframe></div>
+<div id="controls"></div>
+<div class="pad"><button id="up">Scroll up</button><button id="down">Scroll down</button><button id="back">Previous screen</button><button id="next">Next screen</button></div>
+<script src="/tvflow.js"></script><script src="/app/screens.js"></script><script src="/phone.js"></script></body></html>

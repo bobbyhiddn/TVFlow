@@ -1,0 +1,32 @@
+/* Layout and defaults. Colors and personality belong in app/style.css. */
+/* Some TV browsers darken light pages by force. Saying "dark" here stops that, and every color is set by hand below. */
+:root{color-scheme:dark;--page:#fff;--card:#fff;--ink:#1d2433;--ink2:#5b6475;--line:#d3d8e0;--main:#2f6fde;--soft:#e8f0fd;--title:var(--ink)}
+*{box-sizing:border-box}
+html{font-size:clamp(14px,1.15vw,44px)}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.4}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.35rem .8rem;cursor:pointer}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+h1{font-size:2.5rem;line-height:1.15;margin:0;font-weight:650}h2{font-size:1.15rem;margin:0 0 .7rem;color:var(--title)}
+p{margin:0;color:var(--ink2)}ul{margin:0;padding:0;list-style:none}li{padding:.3rem 0}pre{white-space:pre-wrap;font-size:.9rem;margin:0}
+.tv{padding:1.2rem 3.2vw}.tv header{display:flex;gap:1.5rem;align-items:center}.tv #name{color:var(--main)}#hint{color:var(--ink2);white-space:nowrap}
+nav{display:flex;gap:.3rem;flex:1;flex-wrap:wrap}nav button{background:none;border-color:transparent;color:var(--ink2)}
+nav button[aria-current],#screens button[aria-current]{background:var(--soft);border-color:var(--main);color:var(--ink)}
+.tv main{display:flex;flex-direction:column;gap:1rem;padding:1rem 0 0;font-size:1.15rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:1.1rem 1.4rem;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem;align-items:start}
+.tile b{display:block;font-size:2.4rem;line-height:1.2}.tile span{color:var(--ink2)}
+.checks li{display:flex;gap:.8rem;align-items:center}.checks i{flex:none;width:1.4rem;height:1.4rem;border:2px solid var(--ink2);border-radius:.3rem;display:grid;place-items:center}
+.checks .done{color:var(--ink2);text-decoration:line-through}.checks .done i{background:var(--main);border-color:var(--main)}.checks .done i::after{content:"";width:.8rem;height:.65rem;background:#fff;clip-path:polygon(14% 44%,0 60%,38% 100%,100% 18%,86% 4%,37% 68%)}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--ink2);font-weight:500}td,th{padding:.3rem .5rem;border-bottom:1px solid var(--line)}
+.bars{display:grid;gap:.4rem}.bar{display:grid;grid-template-columns:10rem 1fr 6rem;gap:1rem;align-items:center;text-align:left;width:100%}div.bar{padding:.35rem 0}.bar b{text-align:right}.track i{display:block;height:1rem;min-width:2px;background:var(--main);border-radius:0 4px 4px 0}
+.join{text-align:center}.join canvas{width:11rem!important;height:11rem!important}
+#note{position:fixed;left:3.2vw;right:3.2vw;bottom:1.2rem;padding:1.2rem 1.6rem;font-size:1.5rem;background:var(--soft);border:3px solid var(--main);border-radius:.8rem}
+[hidden]{display:none!important}
+.phone{font-size:18px;padding:1.2rem;display:flex;flex-direction:column;gap:1rem;max-width:34rem;margin:auto}.phone h1{font-size:1.6rem}.phone button{min-height:3.4rem;font-size:1.05rem}
+#screens{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}#controls{display:grid;gap:.5rem}#controls:empty{display:none}
+#mini{flex:none;aspect-ratio:16/9;overflow:hidden;position:relative;border:2px solid var(--line);border-radius:.6rem;background:var(--page)}
+#mini iframe{position:absolute;top:0;left:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}
+.pad{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;position:sticky;bottom:0;margin-top:auto;background:var(--page);padding:.6rem 0}
+.phone input{accent-color:var(--main)}.choose{display:flex;gap:.3rem;padding:.3rem;background:var(--soft);border-radius:.8rem}.choose button{flex:1;border-color:transparent;background:none}.choose [aria-pressed=true]{background:var(--card);border-color:var(--main)}
+.line{display:flex;justify-content:space-between;gap:1rem;align-items:center;text-align:left}.stepper{display:grid;grid-template-columns:4rem 1fr 4rem;align-items:center;text-align:center;gap:.6rem}.phone button:disabled{opacity:.4}
+.counter{display:grid;grid-template-columns:1fr 3.6rem 3rem 3.6rem;gap:.6rem;align-items:center;text-align:center}.counter span{text-align:left}.counter b{font-size:1.4rem}.slider{display:grid;gap:.4rem}.slider input{width:100%;height:2.4rem}.backout{text-align:left;border-color:var(--main)}

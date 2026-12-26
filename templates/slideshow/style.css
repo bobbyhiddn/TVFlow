@@ -1,0 +1,2 @@
+.slide{min-height:60vh;display:flex;flex-direction:column;justify-content:center;gap:1.5rem;font-size:1.8rem}
+.slide h1{font-size:4rem}.slide img{max-height:55vh;max-width:100%;object-fit:contain;align-self:flex-start;border-radius:.8rem}

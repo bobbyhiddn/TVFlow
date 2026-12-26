@@ -1,0 +1,18 @@
+{
+  "headline": "The garden this week",
+  "tiles": [
+    {"value": "3 of 5", "label": "beds planted"},
+    {"value": "Dry", "label": "until Thursday"},
+    {"value": "12 days", "label": "to the first tomatoes"}
+  ],
+  "jobs": [
+    {"day": "Monday", "job": "Water the seedlings"},
+    {"day": "Wednesday", "job": "Turn the compost"},
+    {"day": "Saturday", "job": "Plant the beans"}
+  ],
+  "beds": [
+    {"name": "Sunny bed", "crops": [{"name": "Tomatoes", "value": 8}, {"name": "Peppers", "value": 6}, {"name": "Basil", "value": 4}]},
+    {"name": "Long bed", "crops": [{"name": "Carrots", "value": 24}, {"name": "Beans", "value": 12}]},
+    {"name": "Shade", "crops": [{"name": "Lettuce", "value": 10}, {"name": "Spinach", "value": 9}]}
+  ]
+}

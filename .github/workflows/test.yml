@@ -1,0 +1,11 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 test_tvflow.py
+      - run: for f in web/tv.js web/phone.js web/tvflow.js templates/*/screens.js; do node --check "$f"; done

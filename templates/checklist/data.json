@@ -1,0 +1,9 @@
+{
+  "people": ["Ada", "Sam"],
+  "jobs": [
+    {"text": "Fix the gate", "who": "Sam", "done": true},
+    {"text": "Pick a movie", "who": "Ada", "done": false},
+    {"text": "Bake bread", "who": "Ada", "done": false},
+    {"text": "Wash the dog", "who": "Sam", "done": false}
+  ]
+}

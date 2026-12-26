@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""TVFlow: put an app on your TV, steer it from a phone, and change it while you talk.
+
+  tvflow new NAME [--template dashboard]   start an app in apps/NAME (templates: starter, dashboard, checklist, slideshow, scoreboard)
+  tvflow serve [NAME]                      run it
+  tvflow link [tv|phone]                   the address to open on that device (it holds the key, so keep it private)
+
+  tvflow screens                           the app's screens
+  tvflow show SCREEN [name=value ...]      put a screen on the TV, with something open on it
+  tvflow say "TEXT"                        a message across the TV; say "" clears it
+  tvflow set PATH VALUE                    change data.json, such as: set tiles.0.value "4 of 5"
+  tvflow add PATH VALUE                    add to a list in data.json
+  tvflow remove PATH                       take something out of data.json
+  tvflow undo                              take back the last change
+
+  tvflow shots [FOLDER]                    a TV-sized picture of every screen, and which ones do not fit
+  tvflow tv connect ADDRESS                remember an Android TV and connect to it
+  tvflow tv open | shot [FILE] | wake      open the app there, photograph the real screen, clear the screensaver
+  tvflow service                           print a systemd unit that keeps the app running
+"""
+import base64
+import json
+import os
+import re
+import select
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import server
+
+
+def stop(text):
+    sys.exit(text)
+
+
+def remember(**more):
+    server.write(server.STATE / "config.json", json.dumps({**server.config(), **more}, indent=2))
+
+
+def new(name, template="dashboard"):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,40}", name):
+        stop("Use a short name with small letters, numbers and dashes.")
+    source, target = server.ROOT / "templates" / template, server.ROOT / "apps" / name
+    if not re.fullmatch(r"[a-z]+", template) or not source.is_dir():
+        stop("Templates: " + ", ".join(sorted(p.name for p in (server.ROOT / "templates").iterdir())))
+    if target.exists():
+        stop(f"apps/{name} is already there.")
+    shutil.copytree(source, target)
+    print(f"Made apps/{name}. Next: ./tvflow serve {name}")
+
+
+def post(body):
+    ask = urllib.request.Request(f"http://127.0.0.1:{server.PORT}/api/live", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(ask, timeout=5).close()
+    except urllib.error.HTTPError as e:
+        stop(json.loads(e.read())["error"])
+    except OSError:
+        stop("TVFlow is not running. Start it with: ./tvflow serve")
+
+
+def value(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def walk(facts, path):
+    """The thing that holds the last part of a path like tiles.0.value, and that last part."""
+    *way, last = [int(p) if p.isdigit() else p for p in path.split(".")]
+    for p in way:
+        facts = facts[p]
+    if isinstance(facts, list) and not isinstance(last, int):
+        raise KeyError(last)
+    return facts, last
+
+
+def edit(verb, path, text=None):
+    try:
+        with server.editing() as facts:
+            holder, last = walk(facts, path)
+            if verb == "add":
+                holder[last].append(value(text))
+            else:
+                old = holder[last]
+                if verb == "set":
+                    holder[last] = value(text)
+                else:
+                    del holder[last]
+    except (KeyError, IndexError, TypeError, AttributeError):
+        stop(f"There is nothing at {path} to {verb}. Look in {server.APP / 'data.json'}")
+    print(f"{path}: {json.dumps(old, ensure_ascii=False)} to {json.dumps(value(text), ensure_ascii=False)}" if verb == "set" else "Added." if verb == "add" else "Removed.")
+
+
+def adb(*args, to=None, **more):
+    tool, tv = os.environ.get("TVFLOW_ADB") or shutil.which("adb"), to or server.config().get("tv")
+    if not tool:
+        stop("Install adb (Android platform tools) first.")
+    if not tv:
+        stop("Tell TVFlow about the TV first: ./tvflow tv connect ADDRESS")
+    try:
+        return subprocess.run([tool, *(["-s", tv] if args[0] != "connect" else []), *args], timeout=20, capture_output=True, **more)
+    except subprocess.TimeoutExpired:
+        stop("The TV did not answer. Check that it is on and that debugging is allowed.")
+
+
+def tv(verb="", target=None):
+    if verb == "connect" and target:
+        target += "" if ":" in target else ":5555"
+        said = adb("connect", target, to=target).stdout.decode().strip()
+        print(said)
+        if "connected to" in said:
+            remember(tv=target)
+    elif verb == "open":
+        done = adb("shell", "am start -a android.intent.action.VIEW -d " + shlex.quote(server.link("tv")))
+        print("Opened on the TV." if done.returncode == 0 and b"Error" not in done.stdout + done.stderr else "The TV could not open it. Open the address from ./tvflow link tv in its browser.")
+    elif verb == "shot":
+        picture = adb("exec-out", "screencap", "-p").stdout
+        if not picture.startswith(b"\x89PNG"):
+            stop("The TV did not send a picture.")
+        Path(target or "tv.png").write_bytes(picture)
+        print("Saved", target or "tv.png")
+    elif verb == "wake":  # Clears the screensaver. Never turns the TV on.
+        adb("shell", "dumpsys power | grep -q mWakefulness=Dreaming && input keyevent KEYCODE_WAKEUP")
+    else:
+        stop("Use: tv connect ADDRESS, tv open, tv shot [FILE], or tv wake")
+
+
+class Browser:
+    """Chromium without a window, driven through a pipe (the DevTools protocol).
+
+    It gets a throwaway profile and must not wait for the desktop's password keyring, hence the two password settings.
+    """
+
+    def __init__(self, tool, home):
+        hear, self.out = os.pipe()
+        self.back, say = os.pipe()
+        self.run = subprocess.Popen(["sh", "-c", f'exec "$0" "$@" 3<&{hear} 4>&{say}', tool, "--headless", "--remote-debugging-pipe", "--no-first-run", "--password-store=basic", "--use-mock-keychain", "--hide-scrollbars", f"--user-data-dir={home}", "about:blank"],
+                                    pass_fds=(hear, say), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        os.close(hear); os.close(say)
+        self.n, self.rest, self.page = 0, b"", None
+        self.page = self.ask("Target.attachToTarget", targetId=self.ask("Target.createTarget", url="about:blank")["targetId"], flatten=True)["sessionId"]
+        self.ask("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+
+    def ask(self, method, **params):
+        self.n += 1
+        os.write(self.out, json.dumps({"id": self.n, "method": method, "params": params, **({"sessionId": self.page} if self.page else {})}).encode() + b"\0")
+        end = time.time() + 15
+        while time.time() < end:
+            while b"\0" in self.rest:
+                one, self.rest = self.rest.split(b"\0", 1)
+                got = json.loads(one)
+                if got.get("id") == self.n:
+                    if "error" in got:
+                        raise OSError(got["error"]["message"])
+                    return got["result"]
+            if select.select([self.back], [], [], 1)[0]:
+                more = os.read(self.back, 1 << 20)
+                if not more:
+                    break
+                self.rest += more
+        raise OSError("The browser stopped answering.")
+
+    def height(self, url):
+        """Open a page and wait until it says how tall it is."""
+        self.ask("Page.navigate", url=url)
+        for _ in range(80):
+            found = self.ask("Runtime.evaluate", expression="location.href === %s && document.documentElement.dataset.height || ''" % json.dumps(url))["result"].get("value")
+            if found:
+                return int(found)
+            time.sleep(.1)
+
+    def close(self):
+        try:
+            self.page = None
+            self.ask("Browser.close")
+        except OSError:
+            pass
+        try:
+            self.run.wait(5)
+        except subprocess.TimeoutExpired:
+            self.run.kill()
+            self.run.wait()
+        os.close(self.out); os.close(self.back)
+
+
+def shots(folder="shots"):
+    tool = os.environ.get("TVFLOW_CHROME") or next(filter(None, map(shutil.which, ("chromium", "chromium-browser", "google-chrome"))), None)
+    if not tool:
+        stop("Install Chromium or Chrome first, or set TVFLOW_CHROME to where it is.")
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{server.PORT}/api/data", timeout=5).close()
+    except OSError:
+        stop("TVFlow is not running, or its data has a mistake in it. Start it with: ./tvflow serve")
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    failed = False
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
+        browser = Browser(tool, home)
+        try:
+            for name in server.screens():
+                height = browser.height(f"http://127.0.0.1:{server.PORT}/tv?still=" + urllib.parse.quote(name))
+                if not height:
+                    failed = True
+                    print(f"{name}: did not draw")
+                    continue
+                mistake = browser.ask("Runtime.evaluate", expression="document.documentElement.dataset.mistake || ''")["result"].get("value")
+                failed = failed or bool(mistake)
+                out = Path(folder, re.sub(r"\W+", "-", name.lower()) + ".png")
+                out.write_bytes(base64.b64decode(browser.ask("Page.captureScreenshot", format="png")["data"]))
+                print(f"{name}: " + (f"has a mistake: {mistake}" if mistake else f"{height - 1080} pixels too tall, so it needs scrolling" if height > 1080 else "fits") + f"  ({out})")
+        except OSError as e:
+            stop(f"The pictures stopped: {e}")
+        finally:
+            browser.close()
+    if failed:
+        sys.exit(1)
+
+
+def service():
+    print(f"""[Unit]
+Description=TVFlow
+StartLimitIntervalSec=0
+
+[Service]
+# The TV and phone pages need the home network, so wait up to a minute for it.
+ExecStartPre=/bin/sh -c 'for i in $(seq 60); do ip -4 route show default | grep -q . && exit 0; sleep 1; done; exit 0'
+ExecStart="{sys.executable}" "{server.ROOT / 'tvflow'}" serve
+Restart=always
+RestartSec=5
+UMask=0077
+TimeoutStartSec=90
+
+[Install]
+WantedBy=default.target""")
+
+
+def main(args):
+    os.umask(0o077)
+    verb, rest = (args[0], args[1:]) if args else ("help", [])
+    n = len(rest)
+    if verb == "new" and (n == 1 or n == 3 and rest[1] == "--template"):
+        new(rest[0], *rest[2:])
+    elif verb == "serve" and n < 2:
+        if n:
+            if not (server.ROOT / "apps" / rest[0] / "screens.js").exists():
+                stop(f"There is no app called {rest[0]}. Make it with: ./tvflow new {rest[0]}")
+            remember(app=rest[0])
+            server.APP = (server.ROOT / "apps" / rest[0]).resolve()
+        elif not server.APP.exists() and server.APP.name == "demo":
+            new("demo")
+        server.main()
+    elif verb == "link" and n < 2 and (rest or ["phone"])[0] in ("tv", "phone"):
+        print(server.link((rest or ["phone"])[0]))
+    elif verb == "screens" and not n:
+        print("\n".join(server.screens()))
+    elif verb == "show" and n:
+        words, pairs = [w for w in rest if "=" not in w], [w.split("=", 1) for w in rest if "=" in w]
+        post({"screen": " ".join(words), **({"view": {k: value(v) for k, v in pairs}} if pairs else {})})
+        print("Shown.")
+    elif verb == "say" and n:
+        post({"note": " ".join(rest)})
+    elif verb in ("set", "add") and n > 1:
+        edit(verb, rest[0], " ".join(rest[1:]))
+    elif verb == "remove" and n == 1:
+        edit(verb, rest[0])
+    elif verb == "undo" and not n:
+        print("Took back the last change." if server.undo() else "There is nothing to take back.")
+    elif verb == "shots" and n < 2:
+        shots(*rest)
+    elif verb == "tv" and 0 < n < 3:
+        tv(*rest)
+    elif verb == "service" and not n:
+        service()
+    else:
+        print(__doc__)
+        sys.exit(0 if verb in ("help", "-h", "--help") else 2)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
