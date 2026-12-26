@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 import server
+import tvclean
+import tvhome
 
 JSON = {"Content-Type": "application/json"}
 
@@ -144,6 +146,8 @@ class Actions(Base):
 class Templates(unittest.TestCase):
     def test_every_template_is_complete(self):
         for t in (server.ROOT / "templates").iterdir():
+            if t.name == "home":  # An Android app. The Home tests cover it.
+                continue
             code = (t / "screens.js").read_text()
             json.loads((t / "data.json").read_text())
             self.assertTrue((t / "style.css").exists(), t.name)
@@ -152,6 +156,134 @@ class Templates(unittest.TestCase):
             self.assertIn("join: true", code, t.name)
             used = set(re.findall(r"c\.act\('(\w+)'", code))
             self.assertEqual(used, set(server.runpy.run_path(str(t / "actions.py"))["ACTIONS"]) if used else set(), t.name)
+
+
+class FakeTV:
+    """Answers like an Android TV, and remembers what was turned off."""
+    HOME, SETUP = "com.google.android.apps.tv.launcherx", tvhome.SETUP
+
+    def __init__(self, wifi="android.uid.system:1000"):
+        self.on = {"android", "tv.samba.ssm", "com.sony.dtv.promos", "com.netflix.ninja", "com.android.systemui", "com.example.hdmi", "com.example.keys", "com.android.tv.settings", self.HOME, self.SETUP}
+        self.off, self.stuck, self.wifi, self.said, self.front, self.settings = {"com.google.android.feedback"}, set(), wifi, [], "", {}
+
+    def homes(self):
+        return [p for p in (self.HOME, self.SETUP, tvhome.APP) if p in self.on]
+
+    def shell(self, line):
+        self.said.append(line)
+        word = line.split()
+        if line.startswith("pm list packages"):
+            return "".join(f"package:{p}\n" for p in sorted(self.off if "-d" in word else self.on if "-e" in word else self.on | self.off))
+        if line.startswith(("pm disable-user", "pm enable")):
+            there, to = (self.on, self.off) if "disable-user" in line else (self.off, self.on)
+            if word[-1] in there and word[-1] not in self.stuck:
+                there.remove(word[-1]); to.add(word[-1])
+        elif line.startswith("pm uninstall"):
+            self.on.discard(word[-1])
+        elif line == tvhome.RESOLVE:
+            return f"priority=0\n{self.homes()[0]}/.Home\n" if self.homes() else ""
+        elif line == tvclean.HOME:
+            return "".join(f"    {p}/.Home\n" for p in self.homes())
+        elif line == tvclean.SETTINGS:
+            return "    com.android.tv.settings/.Main\n"
+        elif line == "settings get secure default_input_method":
+            return "com.example.keys/.Keyboard\n"
+        elif line.startswith("settings put global tvflow_home"):
+            self.settings = json.loads(tvhome.shlex.split(line)[-1])
+        elif line == "settings get global tvflow_home":
+            return json.dumps(self.settings) if self.settings else "null"
+        elif line.startswith("dumpsys package ") and word[-1] in self.on:
+            return f"Package [{word[-1]}]" + (" android.permission.TV_INPUT_HARDWARE" if "hdmi" in line else "")
+        elif line.startswith("am start"):
+            self.front = tvhome.APP
+        elif line.startswith("dumpsys activity"):
+            return self.front
+        elif line.startswith("dumpsys wifi"):
+            return f"cname={self.wifi}\n"
+        elif line.startswith("cmd package query-activities"):
+            return "    com.netflix.ninja/.Main\n"
+        elif "serialno" in line:
+            return "FAKE1\n"
+        return ""
+
+
+class Cleaning(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        server.STATE = Path(self.tmp.name)
+        self.fake = FakeTV()
+
+    def tv(self):
+        return tvclean.TV(self.fake.shell)
+
+    def test_scan_changes_nothing(self):
+        found = tvclean.scan(self.tv())
+        self.assertIn("tv.samba.ssm", found["groups"]["watching"]["on"])
+        self.assertIn("com.google.android.feedback", found["groups"]["tracking"]["off"])
+        self.assertFalse([s for s in self.fake.said if re.match(r"pm (disable|enable|uninstall|clear)|settings put", s)])
+
+    def test_off_and_undo_touch_only_ours(self):
+        before = set(self.fake.on)
+        done, _ = tvclean.turn_off(self.tv(), ["watching", "tracking", "ads"])
+        self.assertEqual(set(done), {"tv.samba.ssm", "com.sony.dtv.promos"})
+        self.assertEqual(set(tvclean.undo(self.tv())[0]), set(done))
+        self.assertEqual(self.fake.on, before)
+        self.assertIn("com.google.android.feedback", self.fake.off)  # Off before we came.
+        self.assertEqual(self.tv().ours(), {})
+
+    def test_refuses_what_the_tv_needs(self):
+        needed = ["com.android.systemui", "com.example.hdmi", "com.example.keys", "com.android.tv.settings", FakeTV.HOME, FakeTV.SETUP]
+        done, kept = tvclean.turn_off(self.tv(), [*needed, "com.x; reboot"])
+        self.assertEqual((done, len(kept)), ([], 7))
+        self.assertFalse([s for s in self.fake.said if "disable-user" in s or "reboot" in s])
+        with self.assertRaises(tvclean.Trouble):
+            tvclean.turn_off(self.tv(), ["ask"])
+
+    def test_reports_a_refusal(self):
+        self.fake.stuck = {"tv.samba.ssm"}
+        self.assertEqual(tvclean.turn_off(self.tv(), ["watching"]), ([], {"tv.samba.ssm": "the TV refused"}))
+        self.assertEqual(self.tv().ours(), {})
+
+    def test_the_list_never_names_what_must_stay(self):
+        for name, (_, apps) in tvclean.known().items():
+            self.assertTrue(apps, name)
+            for p in apps:
+                self.assertRegex(p, f"^{tvclean.NAME}$")
+                self.assertIsNone(tvclean.CORE.fullmatch(p), p)
+
+
+class HomeScreen(Cleaning):
+    def test_takes_over_and_gives_back(self):
+        before = set(self.fake.on)
+        self.fake.on.add(tvhome.APP)
+        self.assertEqual(tvhome.switch(self.tv(), 0), [FakeTV.HOME, FakeTV.SETUP])
+        self.assertEqual(tvhome.home(self.tv()), tvhome.APP)
+        tvhome.back(self.tv())
+        self.assertEqual(self.fake.on, before)
+
+    def test_puts_everything_back_when_wifi_would_be_lost(self):
+        self.fake = FakeTV(wifi=FakeTV.SETUP)
+        self.fake.on.add(tvhome.APP)
+        before = set(self.fake.on)
+        with self.assertRaises(tvclean.Trouble):
+            tvhome.switch(self.tv(), 0)
+        self.assertEqual(self.fake.on, before)
+
+    def test_choices(self):
+        tvhome.link(self.tv(), "Garden", "http://192.0.2.10:8790/tv")
+        tvhome.apps(self.tv(), ["Garden"])
+        self.assertEqual(tvhome.value(self.fake.settings, "hide"), ["com.netflix.ninja"])
+        for bad in ({"season": "monsoon"}, {"nonsense": "1"}, {"landscape": "x"}):
+            with self.assertRaises(tvclean.Trouble):
+                tvhome.choose(self.tv(), **bad)
+
+    def test_the_app_and_the_command_offer_the_same_choices(self):
+        code = (server.ROOT / "templates" / "home" / "src" / "tv" / "flow" / "home" / "Main.java").read_text()
+        for key, values in tvhome.CHOICES.items():
+            if key != "south":
+                self.assertEqual(re.findall(r'"([^"]*)"', re.search(rf'\{{"{key}", "[^"]+", (.*?)\}}', code)[1])[::2], values.split(), key)
+        self.assertNotIn("uses-permission", (server.ROOT / "templates" / "home" / "AndroidManifest.xml").read_text())
 
 
 if __name__ == "__main__":

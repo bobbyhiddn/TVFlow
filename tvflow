@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TVFlow: put an app on your TV, steer it from a phone, and change it while you talk.
 
-  tvflow new NAME [--template dashboard]   start an app in apps/NAME (templates: starter, dashboard, checklist, slideshow, scoreboard)
+  tvflow new NAME [--template dashboard]   start an app in apps/NAME (templates: starter, dashboard, checklist, slideshow, scoreboard, home)
   tvflow serve [NAME]                      run it
   tvflow link [tv|phone]                   the address to open on that device (it holds the key, so keep it private)
 
@@ -16,6 +16,14 @@
   tvflow shots [FOLDER]                    a TV-sized picture of every screen, and which ones do not fit
   tvflow tv connect ADDRESS                remember an Android TV and connect to it
   tvflow tv open | shot [FILE] | wake      open the app there, photograph the real screen, clear the screensaver
+  tvflow clean scan                        what on the Android TV tracks, advertises or was not installed from a store; changes nothing
+  tvflow clean off GROUP|PACKAGE ...       turn apps off (groups: watching, tracking, ads, demo); nothing is uninstalled
+  tvflow clean undo [PACKAGE ...]          turn back on what TVFlow turned off
+  tvflow home preview                      build a quiet Home screen and show it on the TV; the old Home stays in charge
+  tvflow home on | off                     make it the TV's Home, or put the old Home back
+  tvflow home set KEY VALUE ...            change how it looks, at once (tvflow home set shows the keys)
+  tvflow home apps PACKAGE|NAME ...        show only these apps, in this order; no names lists what the TV has and how much each is used
+  tvflow home link NAME ADDRESS            add a web app; tvflow home unlink NAME takes it off
   tvflow service                           print a systemd unit that keeps the app running
 """
 import base64
@@ -35,6 +43,8 @@ import urllib.request
 from pathlib import Path
 
 import server
+import tvclean
+import tvhome
 
 
 def stop(text):
@@ -54,6 +64,10 @@ def new(name, template="dashboard"):
     if target.exists():
         stop(f"apps/{name} is already there.")
     shutil.copytree(source, target)
+    if template == "home":  # An Android app, not a web app: it is built and put on the TV.
+        remember(home=name)
+        print(f"Made apps/{name}, and tvflow home uses it now. Next: ./tvflow home preview")
+        return
     print(f"Made apps/{name}. Next: ./tvflow serve {name}")
 
 
@@ -101,14 +115,14 @@ def edit(verb, path, text=None):
     print(f"{path}: {json.dumps(old, ensure_ascii=False)} to {json.dumps(value(text), ensure_ascii=False)}" if verb == "set" else "Added." if verb == "add" else "Removed.")
 
 
-def adb(*args, to=None, **more):
+def adb(*args, to=None, wait=20, **more):
     tool, tv = os.environ.get("TVFLOW_ADB") or shutil.which("adb"), to or server.config().get("tv")
     if not tool:
         stop("Install adb (Android platform tools) first.")
     if not tv:
         stop("Tell TVFlow about the TV first: ./tvflow tv connect ADDRESS")
     try:
-        return subprocess.run([tool, *(["-s", tv] if args[0] != "connect" else []), *args], timeout=20, capture_output=True, **more)
+        return subprocess.run([tool, *(["-s", tv] if args[0] != "connect" else []), *args], timeout=wait, capture_output=True, **more)
     except subprocess.TimeoutExpired:
         stop("The TV did not answer. Check that it is on and that debugging is allowed.")
 
@@ -133,6 +147,63 @@ def tv(verb="", target=None):
         adb("shell", "dumpsys power | grep -q mWakefulness=Dreaming && input keyevent KEYCODE_WAKEUP")
     else:
         stop("Use: tv connect ADDRESS, tv open, tv shot [FILE], or tv wake")
+
+
+def ask_tv(command):
+    done = adb("shell", command)
+    said = done.stdout.decode(errors="replace").replace("\r", "")
+    if done.returncode and b"error:" in done.stderr:  # adb itself failed, not the command on the TV
+        stop("Lost the TV: " + done.stderr.decode(errors="replace").strip())
+    return said
+
+
+def clean(verb="", *names):
+    try:
+        if verb == "scan" and not names:
+            print(tvclean.report(tvclean.scan(tvclean.TV(ask_tv))))
+        elif verb == "off" and names or verb == "undo":
+            done, kept = (tvclean.turn_off if verb == "off" else tvclean.undo)(tvclean.TV(ask_tv), names)
+            print("\n".join([f"{'Off' if verb == 'off' else 'On again'}: {p}" for p in done] + [f"Not changed: {p}: {why}" for p, why in kept.items()]) or "Nothing to change.")
+            if "the TV refused" in kept.values():
+                sys.exit(1)
+        else:
+            stop("Use: clean scan, clean off GROUP|PACKAGE ..., or clean undo [PACKAGE ...]")
+    except tvclean.Trouble as e:
+        stop(str(e))
+
+
+def home(verb="", *rest):
+    try:
+        tv = tvclean.TV(ask_tv)
+        if verb in ("preview", "on") and not rest:
+            apk = tvhome.build()
+            front = tvhome.in_front(tv)
+            said = adb("install", "-r", str(apk), wait=90)
+            if b"Success" not in said.stdout:
+                stop("The TV refused the app: " + (said.stdout + said.stderr).decode(errors="replace").strip()[-300:])
+            if verb == "on":
+                off = tvhome.switch(tvclean.TV(ask_tv))
+                print("This is the TV's Home now." + (" Turned off: " + ", ".join(off) + "." if off else "") + " To go back: ./tvflow home off")
+                if front:  # Updating an app closes it, and the TV shows whatever was behind it.
+                    tv.shell(f"am start -n {tvhome.APP}/.Main")
+            else:
+                tv.shell(f"am start -n {tvhome.APP}/.Main")
+                print("On the TV now. The old Home is still in charge: press Home to leave.")
+        elif verb == "off" and not rest:
+            tvhome.back(tv)
+            print("The TV's own Home is back.")
+        elif verb == "set" and len(rest) == 2:
+            tvhome.choose(tv, **{rest[0]: rest[1]})
+        elif verb == "set":
+            print("\n".join([f"{k}: {v}" for k, v in tvhome.CHOICES.items()] + ['landscape: any number, or "" for a new one every day']))
+        elif verb == "apps":
+            tvhome.apps(tv, rest) if rest else print(tvhome.used(tv))
+        elif verb == "link" and len(rest) == 2 or verb == "unlink" and len(rest) == 1:
+            tvhome.link(tv, *rest)
+        else:
+            stop("Use: home preview, on, off, set, apps, link or unlink")
+    except tvclean.Trouble as e:
+        stop(str(e))
 
 
 class Browser:
@@ -278,6 +349,10 @@ def main(args):
         shots(*rest)
     elif verb == "tv" and 0 < n < 3:
         tv(*rest)
+    elif verb == "clean" and n:
+        clean(*rest)
+    elif verb == "home" and n:
+        home(*rest)
     elif verb == "service" and not n:
         service()
     else:

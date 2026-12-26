@@ -1,0 +1,112 @@
+# What TVFlow knows about apps that come with Android TVs. One per line: package | what it is.
+# Checked against the tested lists of CleanYourTV (MIT, see THIRD_PARTY.md).
+# Anything TVFlow must never turn off is refused in tvclean.py, even if it is listed here.
+
+[watching] Recognizes what is on the screen and reports it (ACR)
+tv.samba.ssm | Samba TV screen recognition
+tv.samba.ssm.ui | Samba TV's screens
+tv.anoki.acr.anokiacroptin | Anoki screen recognition
+tv.anoki.acr.controller | Anoki screen recognition
+tv.alphonso.alphonso_eula | Alphonso screen recognition
+tv.inscape.tvclient.inscapeacr | Inscape screen recognition, HDMI included
+com.amazon.tv.acr | Amazon screen recognition, HDMI included
+com.smartdevice.acr.recommendation | Screen recognition for ads
+com.vt.tv.evservice | Vtp screen recognition
+com.hisense.evservice | Hisense screen recognition
+com.skyworth.aisense | Skyworth screen recognition for ads
+
+[tracking] Reports how the TV is used
+com.sonyericsson.idd.agent | Sony usage data
+com.sony.dtv.sonybugreportsys | Sony bug reports
+com.tcl.bi | TCL analytics
+com.tcl.logkit | TCL log upload
+com.tcl.profilemanager | TCL audience profiles
+com.miui.tv.analytics | Xiaomi usage statistics
+com.miui.analytics | Xiaomi analytics
+com.xiaomi.statistic | Xiaomi statistics
+com.xiaomi.tvqs | Xiaomi quality reports
+com.hisense.platformreport | Hisense platform reports
+com.hisense.hitv.das | Hisense usage reports
+com.vestel.vestelreporter | Vestel usage reports
+com.vestel.smartlogger | Vestel log upload
+org.droidtv.candeebug | Philips analytics upload
+org.droidtv.gel | Philips metrics
+org.droidtv.usagelogger | Philips remote and panel usage
+com.coocaa.sysreport | Coocaa usage reports
+com.xgimi.datareporter | XGIMI usage reports
+com.xgimi.bugreportsender | XGIMI bug reports
+com.amazon.dp.logger | Amazon device logs
+com.amazon.perfc | Amazon performance reports
+com.amazon.perfcollection | Amazon performance reports
+com.amazon.wirelessmetrics.service | Amazon Wi-Fi reports
+com.amazon.client.metrics.api | Amazon usage metrics
+com.amazon.wifilocker | Sends saved Wi-Fi passwords to Amazon
+com.google.android.feedback | Google feedback reports
+com.google.android.tv.bugreportsender | Automatic bug reports
+com.google.android.partnersetup | Google partner tracking
+com.android.federatedcompute.services | Learns from use for ad targeting
+
+[ads] Ads, promotions and apps nobody asked for
+com.sony.dtv.promos | Sony promotions
+com.sony.dtv.sonyselect | Sony app promotions
+com.sony.dtv.discovery | Sony content bar
+com.tcl.bootadservice | Full-screen ad at start-up
+com.tcl.messagebox | TCL messages and promotions
+com.tcl.waterfall.overseas | TCL content and ads
+com.tcl.partnercustomizer | TCL promoted rows
+com.tcl.overseasappshow | TCL recommended apps
+com.tcl.tv.tclhome_passive | TCL content pushed to Home
+com.xm.webcontent | Web promotions
+com.xiaomi.mitv.tvpush.tvpushservice | Xiaomi pushed ads
+com.hisense.business.ad | Hisense ads
+com.hisense.service.ad | Hisense ads
+com.tianci.ad | Coocaa ads
+com.cvte.gaia.ad.service | CVTE ads
+com.zeasn.services.general | Zeasn content service
+com.smartdevice.recommendation | Sponsored app of the day
+com.amazon.hybridadidservice | Amazon advertising ID
+com.amazon.kso.blackbird | Amazon sponsored banners
+com.amazon.sneakpeek | Amazon autoplaying previews
+com.amazon.tv.easyupgrade | Amazon upgrade offers
+com.android.adservices.api | Android ad services
+com.android.ondevicepersonalization.services | Ad personalization
+android.autoinstalls.config.google.gtvpai | Installs partner apps by itself
+android.autoinstalls.config.sony.bravia | Installs partner apps by itself
+android.autoinstalls.config.tcl.device | Installs partner apps by itself
+android.autoinstalls.config.xiaomi.amelie | Installs partner apps by itself
+
+[demo] For shops, not homes
+com.sony.dtv.demosupport | Sony shop demo
+com.sony.dtv.demosystemsupport | Sony shop demo
+com.sony.dtv.multiscreendemo | Sony shop demo
+com.sony.dtv.demomode | Sony shop demo
+fusion.android.tv.demo | Shop demo
+com.tcl.exhibit | TCL shop demo
+com.tcl.esticker | TCL shop energy label
+
+[ask] Useful to some homes: ask first, then name each one
+com.qterics.da.product | Remote management agent; also used for vendor support
+com.sony.dtv.da.service | Sony remote support
+com.sony.dtv.b2b.vendorprotocol | Announces the TV to control systems on the network
+com.sony.dtv.sonytab | Sony tab on Home
+com.sony.dtv.smarthelp | Sony help
+com.sony.dtv.customersupport | Sony support
+com.sonypicturescore | Sony Pictures Core movies
+com.tcl.ttvs | TCL tracking, but also its firmware updates and Alexa
+com.tcl.guard | TCL app manager
+com.tcl.channelplus | TCL free channels
+com.tcl.usercenter | TCL account
+com.mitv.tvhome.mitvplus | Xiaomi free channels
+com.google.android.tvrecommendations | Suggestions on Home
+com.google.android.katniss | Google Assistant and voice search
+com.google.android.apps.mediashell | Casting from phones
+com.google.android.play.games | Google Play Games
+com.google.android.videos | Google movies and past purchases
+com.google.android.youtube.tvmusic | YouTube Music
+com.google.android.marvin.talkback | Screen reader: keep it if anyone needs it
+com.netflix.ninja | Netflix
+com.amazon.amazonvideo.livingroom | Prime Video
+com.disney.disneyplus | Disney+
+com.apple.atve.sony.appletv | Apple TV
+com.amazon.shoptv.client | Shop on Fire TV
+com.amazon.gamehub | Amazon games

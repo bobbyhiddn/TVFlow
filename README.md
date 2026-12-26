@@ -30,6 +30,7 @@ Open `http://127.0.0.1:8780/tv` to see it on this computer. For the TV, run `./t
 | `checklist` | A shared list, by person | Filter, and tick |
 | `slideshow` | Slides with pictures | Step through, with private notes |
 | `scoreboard` | Keep score at game night | Count up and down, and ask before clearing |
+| `home` | A Home screen for Android TVs, with no ads and a landscape it paints itself | Uses the TV's remote: see [a quiet Home screen](docs/HOME.md) |
 
 `./tvflow new NAME --template TEMPLATE` copies one to `apps/NAME`. That folder is yours and git ignores it.
 
@@ -71,6 +72,22 @@ screen('Beds', c => [
 
 [CLAUDE.md](CLAUDE.md) tells a coding agent how to work this way.
 
+## Clean up an Android TV
+
+![TVFlow's Home screen](docs/home.jpg)
+
+```sh
+./tvflow tv connect 192.0.2.10          # the TV's address
+./tvflow clean scan                     # what tracks, advertises or came from nowhere; changes nothing
+./tvflow clean off watching tracking ads demo
+./tvflow home on                        # a quiet Home screen in place of the one with ads
+./tvflow home off && ./tvflow clean undo   # put everything back
+```
+
+Nothing is uninstalled, and TVFlow refuses to touch what runs the picture, the inputs, Settings or the network. More in [docs/HOME.md](docs/HOME.md).
+
+Coding agents get three skills for this in `.claude/skills`: `clean-tv`, `tv-home` and `tv-privacy`, which also covers Samsung, LG, Roku, Vizio and Fire TV.
+
 ## Keep it running (Linux)
 
 ```sh
@@ -104,4 +121,4 @@ python3 test_tvflow.py
 
 ## License
 
-[MIT](LICENSE). The bundled QR code library is MIT too: see [THIRD_PARTY.md](THIRD_PARTY.md).
+[MIT](LICENSE). The bundled QR code library, and the lists behind `clean/packages.txt`, are MIT too: see [THIRD_PARTY.md](THIRD_PARTY.md).
