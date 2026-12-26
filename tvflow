@@ -24,6 +24,9 @@
   tvflow home set KEY VALUE ...            change how it looks, at once (tvflow home set shows the keys)
   tvflow home apps PACKAGE|NAME ...        show only these apps, in this order; no names lists what the TV has and how much each is used
   tvflow home link NAME ADDRESS            add a web app; tvflow home unlink NAME takes it off
+  tvflow shell on | off                    open your web apps in their own full-screen window instead of the TV's browser
+  tvflow shell open ADDRESS                open one there now; "-" reads the address from standard input
+  tvflow shell say WORDS                   show a short message over whatever is playing; "-" reads it from standard input
   tvflow service                           print a systemd unit that keeps the app running
 """
 import base64
@@ -122,7 +125,7 @@ def adb(*args, to=None, wait=20, **more):
     if not tv:
         stop("Tell TVFlow about the TV first: ./tvflow tv connect ADDRESS")
     try:
-        return subprocess.run([tool, *(["-s", tv] if args[0] != "connect" else []), *args], timeout=wait, capture_output=True, **more)
+        return subprocess.run([tool, *(["-s", tv] if args[0] != "connect" else []), *args], timeout=wait, stdin=subprocess.DEVNULL, capture_output=True, **more)
     except subprocess.TimeoutExpired:
         stop("The TV did not answer. Check that it is on and that debugging is allowed.")
 
@@ -135,7 +138,7 @@ def tv(verb="", target=None):
         if "connected to" in said:
             remember(tv=target)
     elif verb == "open":
-        done = adb("shell", "am start -a android.intent.action.VIEW -d " + shlex.quote(server.link("tv")))
+        done = adb("shell", start(server.link("tv"), tvhome.SHELL in tvclean.TV(ask_tv).packages("-e")))
         print("Opened on the TV." if done.returncode == 0 and b"Error" not in done.stdout + done.stderr else "The TV could not open it. Open the address from ./tvflow link tv in its browser.")
     elif verb == "shot":
         picture = adb("exec-out", "screencap", "-p").stdout
@@ -147,6 +150,45 @@ def tv(verb="", target=None):
         adb("shell", "dumpsys power | grep -q mWakefulness=Dreaming && input keyevent KEYCODE_WAKEUP")
     else:
         stop("Use: tv connect ADDRESS, tv open, tv shot [FILE], or tv wake")
+
+
+def start(address, own):
+    return "am start " + (f"-n {tvhome.SHELL}/.Main" if own else "-a android.intent.action.VIEW") + " -d " + shlex.quote(address)
+
+
+def say(words):
+    return f"am broadcast --include-stopped-packages -n {tvhome.SHELL}/.Say --es words " + shlex.quote(re.sub(r"[\x00-\x1f\x7f]", " ", words)[:120])
+
+
+def shell(verb="", address=None):
+    """Our own window for web apps: the remote's buttons reach the page, there are no tabs, and nothing runs after you leave."""
+    try:
+        tv = tvclean.TV(ask_tv)
+        if verb == "on" and not address:
+            said = adb("install", "-r", str(tvhome.build(server.ROOT / "shell", "shell")), wait=90)
+            if b"Success" not in said.stdout:
+                stop("The TV refused the app: " + (said.stdout + said.stderr).decode(errors="replace").strip()[-300:])
+            tvhome.window(tv, True)
+            print("Web apps on the home network now open in their own window. Each one needs its key once more: ./tvflow tv open")
+        elif verb == "off" and not address:
+            tvhome.window(tv, False)
+            adb("uninstall", tvhome.SHELL)
+            print("Web apps open in the TV's browser again.")
+        elif verb == "open" and address:
+            address = sys.stdin.readline().strip() if address == "-" else address
+            if not re.match(r"https?://.", address):
+                stop("Give the whole address, such as http://192.0.2.10:8790/tv")
+            said = adb("shell", start(address, True))
+            print("The TV could not open it. Turn it on first: ./tvflow shell on" if b"Error" in said.stdout + said.stderr else "Opened on the TV.")
+        elif verb == "say" and address:
+            words = sys.stdin.readline().strip() if address == "-" else address
+            adb("connect", server.config().get("tv", ""))  # The TV forgets us when it restarts.
+            said = adb("shell", say(words))
+            print("Shown on the TV." if b"Broadcast completed" in said.stdout and tvhome.SHELL in tv.packages("-e") else "The TV could not show it. Turn it on first: ./tvflow shell on")
+        else:
+            stop("Use: shell on, shell off, shell open ADDRESS, or shell say WORDS")
+    except tvclean.Trouble as e:
+        stop(str(e))
 
 
 def ask_tv(command):
@@ -353,6 +395,8 @@ def main(args):
         clean(*rest)
     elif verb == "home" and n:
         home(*rest)
+    elif verb == "shell" and n:
+        shell(*rest)
     elif verb == "service" and not n:
         service()
     else:
