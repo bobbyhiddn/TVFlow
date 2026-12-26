@@ -31,6 +31,7 @@ Open `http://127.0.0.1:8780/tv` to see it on this computer. For the TV, run `./t
 | `slideshow` | Slides with pictures | Step through, with private notes |
 | `scoreboard` | Keep score at game night | Count up and down, and ask before clearing |
 | `home` | A Home screen for Android TVs, with no ads and a landscape it paints itself | Uses the TV's remote: see [a quiet Home screen](docs/HOME.md) |
+| `homedashboard` | A full household board: today, rivers, briefing, faith, photos, trivia, home, fleet, music | Steer, step photos, keep trivia score, stop music |
 
 `./tvflow new NAME --template TEMPLATE` copies one to `apps/NAME`. That folder is yours and git ignores it.
 
