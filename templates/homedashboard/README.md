@@ -65,4 +65,19 @@ does not own: calendar, briefing, home, finance, video, slides, teams.
 - Late night: the theme dims after 10 PM, and overnight hours park on
   Today.
 
+## Display: kiosk browser
+
+The dashboard is plain web content and runs in any browser. The
+household build this template came from displays it through Fully
+Kiosk Browser (regular edition, sideloaded on a Fire TV Cube) pointed
+at the dashboard address, with Keep Screen On, Unlock Screen, and
+Launch on Boot enabled. That removed the stock browser chrome, kept
+the household cookie, stopped the device screensaver from covering
+the dashboard, and restored the dashboard unattended after a power
+cut, which is what makes it behave like an appliance instead of a web
+page. The free trial carries a watermark; the PLUS single license
+removes it. Set the device screensaver to never start: the Photos
+screensaver after five idle minutes is part of the template and is
+separate from the device screensaver.
+
 Human-Curated, AI-Enabled.
