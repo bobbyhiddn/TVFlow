@@ -7,5 +7,7 @@
     <application android:label="TVFlow" android:icon="@drawable/icon" android:theme="@style/Shell" android:allowBackup="false" android:usesCleartextTraffic="true" android:hardwareAccelerated="true">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode" />
+        <!-- DUMP is held by adb and the system, never by ordinary apps. -->
+        <receiver android:name=".Say" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>

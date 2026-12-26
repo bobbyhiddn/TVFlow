@@ -1,6 +1,7 @@
 import http.client
 import json
 import re
+import sys
 import shutil
 import tempfile
 import threading
@@ -298,6 +299,15 @@ class Window(unittest.TestCase):
         on = tvhome.through(None, links, True)
         self.assertEqual([l.get("app") for l in on], [tvhome.SHELL, None, tvhome.SHELL, None])
         self.assertEqual([l.get("app") for l in tvhome.through(None, on, False)], [None] * 4)
+
+    def test_a_message_stays_only_words(self):
+        import shlex
+        from importlib.machinery import SourceFileLoader
+        sys.dont_write_bytecode = True
+        line = SourceFileLoader("tool", str(server.ROOT / "tvflow")).load_module().say("New: Bob's TV; reboot $(id)\n" + "x" * 300)
+        words = shlex.split(line)
+        self.assertEqual(words[:2] + words[-2:-1], ["am", "broadcast", "words"])
+        self.assertTrue(words[-1].startswith("New: Bob's TV; reboot $(id) xx") and len(words[-1]) == 120)
 
 
 if __name__ == "__main__":

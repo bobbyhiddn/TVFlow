@@ -30,4 +30,6 @@ Turn on developer options and network debugging on the TV, then:
 
 Each app needs its key once more: `./tvflow tv open`. For another app, send its address through a pipe so the key stays out of your shell history: `some-command | ./tvflow shell open -`. `./tvflow shell off` goes back to the browser.
 
+`./tvflow shell say "Dinner is ready"` shows a short message over whatever is playing. It fades by itself. Only a computer allowed to debug the TV can send one.
+
 Check with `tv shot` before you trust a layout: TV browsers have their own fonts and opinions. Network debugging gives full control of the TV, so turn it off if you do not need it.

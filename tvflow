@@ -25,8 +25,9 @@
   tvflow home apps PACKAGE|NAME ...        show only these apps, in this order; no names lists what the TV has and how much each is used
   tvflow home link NAME ADDRESS            add a web app; tvflow home unlink NAME takes it off
   tvflow shell on | off                    open your web apps in their own full-screen window instead of the TV's browser
-tvflow shell open ADDRESS                open one there now; "-" reads the address from standard input
-tvflow service                           print a systemd unit that keeps the app running
+  tvflow shell open ADDRESS                open one there now; "-" reads the address from standard input
+  tvflow shell say WORDS                   show a short message over whatever is playing; "-" reads it from standard input
+  tvflow service                           print a systemd unit that keeps the app running
 """
 import base64
 import json
@@ -155,6 +156,10 @@ def start(address, own):
     return "am start " + (f"-n {tvhome.SHELL}/.Main" if own else "-a android.intent.action.VIEW") + " -d " + shlex.quote(address)
 
 
+def say(words):
+    return f"am broadcast --include-stopped-packages -n {tvhome.SHELL}/.Say --es words " + shlex.quote(re.sub(r"[\x00-\x1f\x7f]", " ", words)[:120])
+
+
 def shell(verb="", address=None):
     """Our own window for web apps: the remote's buttons reach the page, there are no tabs, and nothing runs after you leave."""
     try:
@@ -175,8 +180,13 @@ def shell(verb="", address=None):
                 stop("Give the whole address, such as http://192.0.2.10:8790/tv")
             said = adb("shell", start(address, True))
             print("The TV could not open it. Turn it on first: ./tvflow shell on" if b"Error" in said.stdout + said.stderr else "Opened on the TV.")
+        elif verb == "say" and address:
+            words = sys.stdin.readline().strip() if address == "-" else address
+            adb("connect", server.config().get("tv", ""))  # The TV forgets us when it restarts.
+            said = adb("shell", say(words))
+            print("Shown on the TV." if b"Broadcast completed" in said.stdout and tvhome.SHELL in tv.packages("-e") else "The TV could not show it. Turn it on first: ./tvflow shell on")
         else:
-            stop("Use: shell on, shell off, or shell open ADDRESS")
+            stop("Use: shell on, shell off, shell open ADDRESS, or shell say WORDS")
     except tvclean.Trouble as e:
         stop(str(e))
 
