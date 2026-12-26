@@ -102,4 +102,6 @@ systemctl --user enable --now tvflow
 python3 test_tvflow.py
 ```
 
-The QR code library is MIT licensed: see [THIRD_PARTY.md](THIRD_PARTY.md).
+## License
+
+[MIT](LICENSE). The bundled QR code library is MIT too: see [THIRD_PARTY.md](THIRD_PARTY.md).
