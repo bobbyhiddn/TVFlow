@@ -67,8 +67,8 @@ def home(tv):
     return found[-1] if found else ""
 
 
-CHOICES = {"season": "auto winter spring summer autumn", "time": "auto dawn day dusk night", "motion": "on off", "accent": "auto gold lilac rose mint ice",
-           "across": "10 5 6 7 8 9", "rows": "1 2", "names": "chosen all none", "clock": "large small none", "south": "no yes"}
+CHOICES = {"season": "auto winter spring summer autumn", "time": "auto dawn day dusk night", "event": "auto geese lanterns whale koi starlings balloons butterflies dragon jellyfish lotus", "motion": "on off", "accent": "auto gold lilac rose mint ice",
+           "across": "10 5 6 7 8 9", "rows": "1 2", "names": "chosen all none", "clock": "large small none", "rest": "3 10 never", "south": "no yes"}
 
 
 def sent(tv):
@@ -81,10 +81,10 @@ def choose(tv, **more):
     for key, value in more.items():
         if key in CHOICES and value not in CHOICES[key].split():
             raise tvclean.Trouble(f"{key} can be: {CHOICES[key]}")
-        if key not in (*CHOICES, "landscape", "links", "first", "hide"):
+        if key not in (*CHOICES, "landscape", "skip", "links", "first", "hide"):
             raise tvclean.Trouble("You can set: " + ", ".join((*CHOICES, "landscape")))
-        if key == "landscape" and not re.fullmatch(r"\d{0,9}", value):
-            raise tvclean.Trouble('landscape is a number, or "" for a new one every day.')
+        if key in ("landscape", "skip") and not re.fullmatch(r"\d{0,9}", value):
+            raise tvclean.Trouble('landscape is a number, or "" for a new one every day. skip is how many seconds into a chosen event to begin, or "".')
     config, now = sent(tv), int(time.time() * 1000)
     config.update({k: [v if isinstance(v, str) else json.dumps(v), now] for k, v in more.items()})
     tv.shell("settings put global tvflow_home " + shlex.quote(json.dumps(config, separators=(",", ":"))))

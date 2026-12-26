@@ -2,7 +2,11 @@
 
 `./tvflow home on` replaces an Android or Google TV's Home screen with one that shows the time, your apps, and a mountain lake. There are no rows of suggestions, and the app has no internet permission, so it cannot fetch any.
 
-The landscape is painted on the TV. Each day gets new mountains. The season sets the trees, the snow and what drifts through the air. The light follows the clock, from dawn to stars, and the moon has its real phase. December, Halloween, New Year and the Fourth of July bring small extras.
+The landscape is painted on the TV. Each day gets new mountains. The season sets the trees, the snow and what drifts through the air. The light follows the clock, from dawn to stars, and the moon has its real phase. December, Halloween, New Year and the Fourth of July bring small extras. Clouds drift, the lake ripples and mirrors everything above it, and winter nights have an aurora.
+
+Something calm is always happening, and it changes every hour: geese that land and dance, paper lanterns, a whale made of stars, glowing koi, starlings that draw shapes, balloons, butterflies, a dragon of silk, jellyfish of light, or lotus flowers with candles. Each gets its turn before one comes back. **Next event**, in the corner of Customize, moves on at once.
+
+When nobody has pressed anything for three minutes the apps fade away and leave the view. Any button brings them back.
 
 ```sh
 ./tvflow home apps                       # what is installed, by hours used
@@ -11,6 +15,7 @@ The landscape is painted on the TV. Each day gets new mountains. The season sets
 ./tvflow home preview                    # look, without changing anything
 ./tvflow home on                         # make it the TV's Home
 ./tvflow home set season spring          # changes at once; the TV's Customize page does the same
+./tvflow home set event geese            # keep one event; auto goes back to a new one every hour
 ./tvflow home off                        # the old Home comes back, and this one is removed
 ```
 
@@ -26,14 +31,24 @@ It turns off the old Home app and, on Google TV, the setup app that would otherw
 
 ## Make it yours
 
-`./tvflow new myhome --template home` copies the app to `apps/myhome`, and `tvflow home` builds that copy from then on. `Scene.java` paints, `Weather.java` moves things, and `Main.java` is the page.
+`./tvflow new myhome --template home` copies the app to `apps/myhome`, and `tvflow home` builds that copy from then on. The parts, in `src/tv/flow/home/`:
 
-To see pictures without showing them on the TV, let the TV paint to a file (season, hour, any number, file):
+| File | What it does |
+|---|---|
+| `Scene.java` | Paints the sky, the mountains with the far shore, and the near trees, about once every ten minutes |
+| `Lake.java` | Puts them together on the graphics chip, 30 times a second, with clouds, aurora, sunbeams and water |
+| `Show.java` | Draws the events |
+| `Weather.java` | Snow, petals, leaves and fireflies in front of it all |
+| `Main.java` | The page: clock, apps, inputs, Customize |
+
+An event is a function of time and nothing else, so it can start anywhere and never drifts. To add one: write `void name(float t)` in `Show.java`, add it to `ALL` and to the `switch`, and add it to `CHOICES` in both `Main.java` and `tvhome.py`. The lake mirrors it without more work.
+
+To look at one moment of an event, set `skip` to the seconds it should already have run, and take a picture:
 
 ```sh
-adb push state/home.apk /data/local/tmp/r.apk
-adb shell "CLASSPATH=/data/local/tmp/r.apk app_process -Xmx512m / tv.flow.home.Render autumn 18.5 7 /data/local/tmp/r.jpg"
-adb pull /data/local/tmp/r.jpg
+./tvflow home set event geese && ./tvflow home set skip 70
+./tvflow tv shot
+./tvflow home set skip "" && ./tvflow home set event auto
 ```
 
 # Cleaning

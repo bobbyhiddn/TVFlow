@@ -52,10 +52,14 @@ public class Main extends Activity {
     SharedPreferences saved;
     String view = "home", shape = "", painted = "", moving;
     Weather weather;
+    Lake lake;
+    int swallow, count;
+    String happening = "";
     final Handler hand = new Handler(Looper.getMainLooper());
     final ContentObserver watcher = new ContentObserver(hand) {
         @Override public void onChange(boolean self) {
             take();
+            stir();
             draw(true);
             scene();
         }
@@ -70,12 +74,14 @@ public class Main extends Activity {
     static final String[][] CHOICES = {
         {"season", "Season", "auto", "Today's", "winter", "Winter", "spring", "Spring", "summer", "Summer", "autumn", "Autumn"},
         {"time", "Time of day", "auto", "Now", "dawn", "Dawn", "day", "Day", "dusk", "Dusk", "night", "Night"},
+        {"event", "Happening", "auto", "Hourly", "geese", "Geese", "lanterns", "Lanterns", "whale", "Whale", "koi", "Koi", "starlings", "Starlings", "balloons", "Balloons", "butterflies", "Butterflies", "dragon", "Dragon", "jellyfish", "Jellyfish", "lotus", "Lotus"},
         {"motion", "Movement", "on", "On", "off", "Off"},
         {"accent", "Highlight", "auto", "Seasonal", "gold", "Gold", "lilac", "Lilac", "rose", "Rose", "mint", "Mint", "ice", "Ice"},
         {"across", "Apps in a row", "10", "10", "5", "5", "6", "6", "7", "7", "8", "8", "9", "9"},
         {"rows", "Rows of apps", "1", "1", "2", "2"},
         {"names", "App names", "chosen", "Chosen app", "all", "All", "none", "None"},
-        {"clock", "Clock", "large", "Large", "small", "Small", "none", "Off"}};
+        {"clock", "Clock", "large", "Large", "small", "Small", "none", "Off"},
+        {"rest", "Hide apps", "3", "After 3 minutes", "10", "After 10", "never", "Never"}};
 
     static class Tile {
         String id, name;
@@ -97,6 +103,8 @@ public class Main extends Activity {
         page.setPadding(dp(48), dp(30), dp(48), 0);
         weather = new Weather(this);
         FrameLayout all = new FrameLayout(this);
+        lake = new Lake(this);
+        all.addView(lake);
         all.addView(weather);
         all.addView(page);
         setContentView(all);
@@ -112,7 +120,10 @@ public class Main extends Activity {
     @Override protected void onPause() {
         super.onPause();
         weather.wake(false);
+        lake.wake(false);
+        lake.onPause();
         hand.removeCallbacks(minute);
+        hand.removeCallbacks(rest);
     }
 
     String get(String key) {
@@ -178,7 +189,14 @@ public class Main extends Activity {
         try {
             seed = Long.parseLong(get("landscape"));
         } catch (NumberFormatException daily) { }
-        weather.moving = get("motion").equals("on");
+        weather.moving = lake.moving = get("motion").equals("on");
+        String event = get("event") + get("skip");
+        if (!event.equals(happening)) {
+            happening = event;
+            lake.events.since = System.currentTimeMillis() - (get("skip").isEmpty() ? 0 : Long.parseLong(get("skip")) * 1000);
+            lake.events.wanted = get("event");
+        }
+        lake.events.ahead = saved.getInt("ahead", 0);
         weather.wake(true);
         int w = getResources().getDisplayMetrics().widthPixels, h = getResources().getDisplayMetrics().heightPixels;
         String want = season + hour + " " + seed + now.get(Calendar.DAY_OF_YEAR);
@@ -187,16 +205,89 @@ public class Main extends Activity {
         Scene next = new Scene(w, h, seed, season, hour, now);
         new Thread(() -> {
             next.paint();
-            hand.post(() -> { if (want.equals(painted)) weather.show(next); });
+            hand.post(() -> { if (want.equals(painted)) { lake.show(next); weather.show(next); } });
         }).start();
+    }
+
+    /** Moves on to the next event. The hour then goes on from there; if one event was chosen, the one after it is chosen. */
+    void next() {
+        if (get("event").equals("auto")) {
+            int ahead = saved.getInt("ahead", 0) + 1;
+            saved.edit().putInt("ahead", ahead).apply();
+            lake.events.since = System.currentTimeMillis();
+            lake.events.ahead = ahead;
+        } else {
+            int at = java.util.Arrays.asList(Show.ALL).indexOf(get("event"));
+            put("event", Show.ALL[(at + 1) % Show.ALL.length]);
+        }
+        View now = page.findViewWithTag("happening");
+        if (now != null) ((TextView) now).setText(happeningNow());
+        View again = page.findViewWithTag("next");
+        if (again != null) again.requestFocus();
+    }
+
+    String happeningNow() {
+        String due = lake.events.due();
+        for (String[] c : CHOICES) if (c[0].equals("event")) for (int i = 2; i < c.length; i += 2) if (c[i].equals(due)) return c[i + 1];
+        return "";
+    }
+
+    /** The corner of Customize: a quiet button. While it is chosen the page steps back, so the event can be seen. */
+    View corner() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView b = (TextView) button("Next event  \u203a", this::next);
+        b.setTag("next");
+        b.setTextColor(SOFT);
+        b.setBackground(shape(0x14ffffff, 24, 0));
+        ((LinearLayout.LayoutParams) b.getLayoutParams()).leftMargin = 0;
+        b.setOnFocusChangeListener((v, on) -> {
+            b.setBackground(shape(on ? 0x40ffffff : 0x14ffffff, 24, 0));
+            b.setTextColor(on ? WHITE : SOFT);
+            page.setBackgroundColor(on ? 0x200d0b22 : 0xa60d0b22);
+            page.getChildAt(page.getChildCount() - 1).animate().alpha(on ? 0 : 1).setDuration(300).start();
+        });
+        row.addView(b);
+        TextView now = text(happeningNow(), 12, SOFT);
+        now.setTag("happening");
+        now.setPadding(dp(10), 0, 0, 0);
+        row.addView(now);
+        return row;
     }
 
     @Override protected void onResume() {
         super.onResume();
+        lake.onResume();
+        lake.wake(true);
+        stir();
         take();
         draw(false);
         hand.removeCallbacks(minute);
         minute.run();
+    }
+
+    /** The apps step aside when nobody is choosing. The first press brings them back, and does nothing else. */
+    final Runnable rest = () -> { if (view.equals("home") && moving == null) page.animate().alpha(0).setDuration(2500).start(); };
+
+    boolean stir() {
+        boolean away = page.getAlpha() < .5f;
+        page.animate().cancel();
+        if (page.getAlpha() < 1) page.animate().alpha(1).setDuration(350).start();
+        hand.removeCallbacks(rest);
+        if (!get("rest").equals("never")) hand.postDelayed(rest, Integer.parseInt(get("rest")) * 60000L);
+        return away;
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && stir()) {
+            swallow = e.getKeyCode();
+            return true;
+        }
+        if (e.getKeyCode() == swallow) {
+            if (e.getAction() == KeyEvent.ACTION_UP) swallow = 0;
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     @Override protected void onNewIntent(Intent intent) {  // The Home button, pressed on Home.
@@ -274,6 +365,7 @@ public class Main extends Activity {
         boolean apps = view.equals("home") || view.equals("all");
         List<Tile> tiles = new ArrayList<>();
         if (apps) for (Tile t : tiles()) if (view.equals("all") || !hidden(t.id, hide)) tiles.add(t);
+        count = tiles.size();
         StringBuilder now = new StringBuilder(view + accent() + get("rows") + get("across") + get("names") + get("clock"));
         for (Tile t : tiles) now.append('\n').append(t.id).append(t.name).append(hidden(t.id, hide));
         if (!force && apps && shape.contentEquals(now)) return;  // Nothing changed, so the chosen tile stays chosen.
@@ -293,7 +385,8 @@ public class Main extends Activity {
         LinearLayout time = new LinearLayout(this);
         time.setOrientation(LinearLayout.VERTICAL);
         boolean large = get("clock").equals("large") && view.equals("home");
-        if (!get("clock").equals("none")) {
+        if (view.equals("customize")) time.addView(corner());
+        else if (!get("clock").equals("none")) {
             time.addView(clock("h:mm", "H:mm", large ? 76 : 40, WHITE, "sans-serif-thin"));
             time.addView(clock("EEEE, MMMM d", "EEEE, MMMM d", large ? 20 : 15, WHITE, "sans-serif-light"));
         }
@@ -337,8 +430,9 @@ public class Main extends Activity {
     }
 
     View button(String name, Runnable act) {
-        TextView b = text(name, view.equals("customize") ? 15 : 14, WHITE);
-        b.setPadding(dp(15), dp(6), dp(15), dp(6));
+        TextView b = text(name, view.equals("customize") ? 12 : 14, WHITE);
+        int side = dp(view.equals("customize") ? 10 : 15), high = dp(view.equals("customize") ? 4 : 6);
+        b.setPadding(side, high, side, high);
         int glass = view.equals("home") ? GLASS : 0x24ffffff;
         b.setBackground(shape(glass, 24, 0));
         b.setFocusable(true);
@@ -349,7 +443,7 @@ public class Main extends Activity {
             b.setShadowLayer(on ? 0 : dp(4), 0, dp(1), 0x990d0b22);
         });
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        at.leftMargin = dp(8);
+        at.leftMargin = dp(view.equals("customize") ? 4 : 8);
         b.setLayoutParams(at);
         return b;
     }
@@ -366,7 +460,7 @@ public class Main extends Activity {
         scroll.addView(grid);
         // Home shows two rows at the bottom and leaves the rest to the landscape. Other rows are a press away.
         if (rows > 0) page.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rows > 0 ? dp(12) + rows * (tall(across) + dp(labels() ? 38 : 14)) + dp(24) : 0, rows > 0 ? 0 : 1);
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rows > 0 ? dp(22) + rows * (tall(across) + dp(labels() ? 47 : 22)) - dp(3) : 0, rows > 0 ? 0 : 1);
         at.leftMargin = at.rightMargin = -dp(30);
         page.addView(scroll, at);
         return grid;
@@ -375,7 +469,8 @@ public class Main extends Activity {
     /** Home can hold a slim row. Other lists need room for names. */
     int across() {
         int many = Integer.parseInt(get("across"));
-        return view.equals("home") ? many : Math.min(many, 6);
+        if (!view.equals("home")) return Math.min(many, 6);
+        return get("rows").equals("1") && count <= 12 ? Math.max(many, count) : many;  // One or two more still fit in the row.
     }
 
     boolean labels() {
@@ -419,8 +514,8 @@ public class Main extends Activity {
         for (String[] choice : CHOICES) {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(4), 0, dp(4));
-            row.addView(text(choice[1], 16, SOFT), new LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.setPadding(0, dp(2), 0, dp(2));
+            row.addView(text(choice[1], 14, SOFT), new LinearLayout.LayoutParams(dp(110), ViewGroup.LayoutParams.WRAP_CONTENT));
             for (int i = 2; i < choice.length; i += 2) {
                 String value = choice[i];
                 boolean on = get(choice[0]).equals(value);
@@ -431,9 +526,9 @@ public class Main extends Activity {
             all.addView(row);
         }
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(0, dp(4), 0, dp(4));
+        row.setPadding(0, dp(2), 0, dp(2));
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(text("Landscape", 16, SOFT), new LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(text("Landscape", 14, SOFT), new LinearLayout.LayoutParams(dp(110), ViewGroup.LayoutParams.WRAP_CONTENT));
         boolean daily = get("landscape").isEmpty();
         View each = button((daily ? "\u2713 " : "") + "New every day", () -> put("landscape", ""));
         each.setTag("landscape");
@@ -454,6 +549,7 @@ public class Main extends Activity {
         View again = page.findViewWithTag(key + value);
         if (again != null) again.requestFocus();
         scene();
+        if (view.equals("customize")) ((TextView) page.findViewWithTag("happening")).setText(happeningNow());
     }
 
     void grid(List<Tile> tiles, List<String> hide) {
@@ -501,10 +597,10 @@ public class Main extends Activity {
         all.setClipChildren(false);
         all.setDefaultFocusHighlightEnabled(false);
         FrameLayout box = new FrameLayout(this);
-        box.setBackground(shape(GLASS, 12, 0));
+        box.setBackground(shape(GLASS, 0, 0));
         box.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12));
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() * .34f);
             }
         });
         box.setClipToOutline(true);
@@ -535,7 +631,7 @@ public class Main extends Activity {
         all.setContentDescription(name);
         all.setOnClickListener(v -> act.run());
         all.setOnFocusChangeListener((v, on) -> {
-            box.setForeground(on ? shape(0, 12, accent) : null);
+            box.setForeground(on ? shape(0, Math.round(tall * .34f / dp(1)), accent) : null);
             label.setTextColor(on ? accent : WHITE);
             v.setZ(on ? dp(8) : 0);
             label.setVisibility(named || on ? View.VISIBLE : View.INVISIBLE);
@@ -543,7 +639,7 @@ public class Main extends Activity {
         });
         GridLayout.LayoutParams at = new GridLayout.LayoutParams();
         at.rightMargin = dp(14);
-        at.bottomMargin = dp(14);
+        at.bottomMargin = dp(view.equals("home") ? 22 : 14);
         all.setStateListAnimator(null);
         all.setLayoutParams(at);
         return all;

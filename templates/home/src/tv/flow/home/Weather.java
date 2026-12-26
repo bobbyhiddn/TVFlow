@@ -1,7 +1,6 @@
 package tv.flow.home;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -10,15 +9,13 @@ import android.os.SystemClock;
 import android.view.View;
 import java.util.Random;
 
-/** Shows the painted scene, and moves what should move: snow, petals, fireflies, leaves, smoke and fireworks. */
+/** What drifts in front of the picture: snow, petals, fireflies, leaves, smoke and fireworks. */
 class Weather extends View {
     static final int MANY = 90;
-    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), plain = new Paint(Paint.FILTER_BITMAP_FLAG);
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     final RectF box = new RectF();
     final float[][] bits = new float[MANY][5];
     Scene scene;
-    Bitmap before;
-    long changed;
     boolean moving = true, awake;
 
     Weather(Context context) {
@@ -28,9 +25,7 @@ class Weather extends View {
     }
 
     void show(Scene next) {
-        before = scene == null ? null : scene.bitmap;
         scene = next;
-        changed = SystemClock.uptimeMillis();
         invalidate();
     }
 
@@ -42,13 +37,6 @@ class Weather extends View {
     @Override protected void onDraw(Canvas c) {
         if (scene == null) return;
         long now = SystemClock.uptimeMillis();
-        float in = (now - changed) / 1200f;
-        plain.setAlpha(255);
-        if (before != null && in < 1) {
-            c.drawBitmap(before, 0, 0, plain);
-            plain.setAlpha((int) (255 * in));
-        } else before = null;
-        c.drawBitmap(scene.bitmap, 0, 0, plain);
         if (moving) {
             float t = now % 86400000 / 1000f;
             smoke(c, t);
@@ -57,7 +45,7 @@ class Weather extends View {
             else if (scene.season == 2) { if (scene.night > .2f) fireflies(c, t); else birds(c, t); }
             else fall(c, t);
         }
-        if (awake && (moving || before != null)) postInvalidateDelayed(before != null ? 16 : 33);
+        if (awake && moving) postInvalidateDelayed(33);
     }
 
     static float wrap(float x) {

@@ -15,13 +15,17 @@ It paints its own landscape from the season, the time and the day. It has no int
 
 ## Change the look while they watch
 
-`./tvflow home set` lists the choices. `home set season autumn`, `home set time dusk` and `home set accent lilac` show on the TV at once. They can do the same under Customize. The newest choice wins. Put trials back to `auto`.
+`./tvflow home set` lists the choices. `home set season autumn`, `home set time dusk`, `home set event dragon` and `home set accent lilac` show on the TV at once. They can do the same under Customize. The newest choice wins. Put trials back to `auto`.
 
 ## Change the design
 
 `./tvflow new myhome --template home` makes their own copy, and `tvflow home` uses it from then on.
 
 - `Scene.java` paints the picture. `SKY`, `LAMP`, `SHADE`, `LEAF` and `MEADOW` hold the colors.
-- `Weather.java` moves snow, petals, fireflies and leaves. Keep it light: it runs all the time Home is open.
+- `Lake.java` joins the layers on the graphics chip: clouds, aurora, sunbeams, water. A mistake in its shader shows as a black picture and a `Shader:` line in `adb logcat -s TVFlow`.
+- `Show.java` holds the hourly events. Each is a function of time only. `docs/HOME.md` says how to add one.
+- `Weather.java` moves snow, petals, fireflies and leaves. All of these run the whole time Home is open, so keep them light.
 - `Main.java` is the page: clock, apps, inputs, Customize.
-- Judge pictures without disturbing the TV: `docs/HOME.md` shows how to paint to a file. Then look at the real screen with `./tvflow tv shot`, with the first, last and a middle app chosen, and with All apps scrolled down.
+- Draw soft, living shapes. Straight boxes look out of place here.
+- `home set event NAME` and `home set skip SECONDS` jump to a moment of an event. Look at several with `./tvflow tv shot`, by day and by night, then put `skip` back to `""` and the rest to `auto`.
+- Check the page with the first, last and a middle app chosen, and with All apps scrolled down.

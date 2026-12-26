@@ -5,8 +5,9 @@ import java.util.Calendar;
 import java.util.Random;
 
 /**
- * Paints a mountain lake from a number. The same seed, season and hour always give the same picture.
- * The mountains are a real landscape of heights, lit by the sun or moon and seen through haze. The lake mirrors them.
+ * Paints a mountain lake from a number, in layers. The same seed, season and hour always give the same picture.
+ * The mountains are a real landscape of heights, lit by the sun or moon and seen through haze.
+ * Lake puts the layers together, with what moves: clouds, water, aurora and the show.
  */
 class Scene {
     static final String[] SEASONS = {"winter", "spring", "summer", "autumn"};
@@ -31,7 +32,8 @@ class Scene {
     final int[] sky = new int[6];
     int light, dim, sun;
     float night, low, sunX, sunY, side, smokeX, smokeY;
-    Bitmap bitmap;
+    Bitmap back, land, front;  // The sky, the far shore with its mountains, and the near trees.
+    final int shore;
     Canvas c;
     int[] dots;
 
@@ -40,6 +42,7 @@ class Scene {
         this.h = h;
         this.seed = seed;
         u = h / 1080f;
+        shore = Math.round(h * SHORE);
         r = new Random(seed * 7919 + 17);
         for (int i = 0; i < 40; i++) r.nextInt();
         for (int i = 0; i < 256; i++) mixed[i] = i;
@@ -195,32 +198,34 @@ class Scene {
     }
 
     Scene paint() {
-        bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        c = new Canvas(bitmap);
         mood();
-        dots = new int[w * h];
+        dots = new int[w * shore];
         air();
-        bitmap.setPixels(dots, 0, w, 0, 0, w, h);
+        back = layer(shore);
+        back.setPixels(dots, 0, w, 0, 0, w, shore);
         if (night > .02f) stars();
         disc();
-        bitmap.getPixels(dots, 0, w, 0, 0, w, h);
-        clouds();
+        java.util.Arrays.fill(dots, 0);
         mountains();
-        bitmap.setPixels(dots, 0, w, 0, 0, w, h);
-        shoreline();
-        bitmap.getPixels(dots, 0, w, 0, 0, w, h);
-        water();
-        bitmap.setPixels(dots, 0, w, 0, 0, w, h);
-        foreground();
-        finish();
+        land = layer(shore);
+        land.setPixels(dots, 0, w, 0, 0, w, shore);
         dots = null;
+        shoreline();
+        front = layer(h);
+        foreground();
         c = null;
         return this;
     }
 
+    Bitmap layer(int tall) {
+        Bitmap b = Bitmap.createBitmap(w, tall, Bitmap.Config.ARGB_8888);
+        c = new Canvas(b);
+        return b;
+    }
+
     void air() {
         float shore = h * (SHORE - .06f);
-        share(h, (from, to) -> {
+        share(this.shore, (from, to) -> {
             for (int y = from; y < to; y++) {
                 float t = held(y / shore), at = (float) Math.pow(t, 1.05) * 4;
                 int i = Math.min(3, (int) at), color = mix(sky[i], sky[i + 1], at - i);
@@ -241,30 +246,6 @@ class Scene {
             p.setColor(fade(mix(0xffffff, r.nextBoolean() ? 0xbfd2ff : 0xffe6c4, r.nextFloat()), night * (.16f + .84f * bright) * (1 - ease(.32f, .56f, y / h))));
             c.drawCircle(x, y, (.55f + 1.5f * bright) * u, p);
         }
-        if (season == 0) aurora();
-    }
-
-    void aurora() {
-        int wide = w / 4, tall = h / 4;
-        int[] veil = new int[wide * tall];
-        int high = 0x7a5cff, lowest = 0x46f0a8;
-        for (int band = 0; band < 2; band++) for (int x = 0; x < wide; x++) {
-            float a = x / (float) wide, bend = cloudy(a * 2.2f + band * 9, 4.4f + band, 3), base = tall * (.18f + .42f * bend + .06f * band);
-            float strong = ease(.25f, .75f, noise(a * 3.1f + band * 17, 8.1f)) * (.55f + .45f * noise(a * 46, 3 + band)) * (.6f + .4f * noise(a * 13, 6 + band)), up = tall * (.30f + .26f * noise(a * 9, 2 + band));
-            for (int y = Math.max(0, (int) (base - up)); y < Math.min(tall, base + 7); y++) {
-                float t = (base - y) / up, much = (t < 0 ? 1 + t * up / 7 : (float) Math.pow(1 - t, 1.7)) * strong * .95f * night;
-                if (much <= 0) continue;
-                int now = veil[y * wide + x], color = mix(lowest, high, t * 1.5f);
-                veil[y * wide + x] = add(now == 0 ? 0xff000000 : now, color, much);
-            }
-        }
-        for (int i = 0; i < veil.length; i++) if (veil[i] == 0) veil[i] = 0xff000000;
-        Bitmap small = Bitmap.createBitmap(veil, wide, tall, Bitmap.Config.ARGB_8888);
-        p.setColor(Color.BLACK);
-        p.setFilterBitmap(true);
-        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
-        c.drawBitmap(small, null, new RectF(0, 0, w, h), p);
-        p.setXfermode(null);
     }
 
     void shader(Shader next) {
@@ -301,45 +282,20 @@ class Scene {
         c.drawBitmap(Bitmap.createBitmap(moon, wide, wide, Bitmap.Config.ARGB_8888), sunX - wide / 2f, sunY - wide / 2f, null);
     }
 
-    /** Long soft clouds: thin at the edges, bright toward the sun. */
-    void clouds() {
-        int step = 3, wide = w / step + 2, tall = (int) (h * SHORE) / step + 2;
-        float[] thick = new float[wide * tall];
-        float shift = at(1, 7) * 40, cover = .50f - .07f * at(8, 3);
-        share(tall, (from, to) -> {
-            for (int y = from; y < to; y++) for (int x = 0; x < wide; x++) {
-                float a = x * step / (float) h, b = y * step / (float) h, far = 1 / (.16f + Math.abs(.60f - b));  // Flatter and closer together near the horizon.
-                float px = (a - .9f) * far * .62f + shift, py = far * 1.5f;
-                float bent = cloudy(px * .8f + 3, py * .9f, 3);
-                thick[y * wide + x] = ease(cover, cover + .30f, cloudy(px + bent * 1.1f, py * 1.5f + bent, 6)) * ease(0, .12f, b + .06f);
-            }
-        });
-        int bright = mix(mix(sky[4], 0xffffff, .30f * (1 - night)), sun, .35f), under = mix(sky[1], sky[3], .45f);
-        share((int) (h * SHORE), (from, to) -> {
-            for (int y = from; y < to; y++) for (int x = 0; x < w; x++) {
-                float a = x / (float) step, b = y / (float) step;
-                int i = (int) a, j = (int) b, k = j * wide + i;
-                float f = a - i, g = b - j, much = (thick[k] * (1 - f) + thick[k + 1] * f) * (1 - g) + (thick[k + wide] * (1 - f) + thick[k + wide + 1] * f) * g;
-                if (much < .004f) continue;
-                int toward = Math.max(0, Math.min(thick.length - 1, k + Math.round(5 * held((sunX - x) / (h * .5f) + .5f) * 2 - 5) + Math.round(6 * held((sunY - y) / (h * .4f) + .5f) - 3) * wide));
-                float dx = (x - sunX) / h, dy = (y - sunY) / h, near = 1 / (1 + 9 * (dx * dx + dy * dy)), edge = held(.52f + (much - thick[toward]) * 1.5f - much * .32f + near * .42f);
-                dots[y * w + x] = mix(dots[y * w + x], mix(under, bright, edge), much * (.80f - .34f * night) * (1 - .85f * (float) Math.exp(-(dx * dx + dy * dy) * 260)));
-            }
-        });
-    }
-
     void mountains() {
-        int deep = 460;
+        int deep = 1050;
         float open = .60f, px = at(2, 2) * 90, py = at(6, 1) * 90, peak = side > 0 ? between(.24f, .42f) : between(.60f, .78f), second = peak + (peak < .5f ? .42f : -.42f);
-        float snowline = new float[]{-.05f, .40f, .60f, .47f}[season], shore = h * SHORE;
+        float snowline = new float[]{-.05f, .40f, .60f, .47f}[season], shore = this.shore;
         float ly = low > .5f ? .42f : .62f, lx = side * .74f, lz = -.46f;
         int leaf = new int[]{0x53677a, 0x4c7a48, 0x2f6238, 0x9a6a2c}[season], other = new int[]{0x687c8e, 0x6f9455, 0x4c7f44, 0xc48a34}[season];
-        int haze = mix(sky[4], sky[3], .45f), near = mix(times(MEADOW[season], mix(dim, light, .6f)), haze, .45f);
+        int haze = mix(sky[4], sky[3], .45f), near = mix(times(MEADOW[season], mix(dim, light, .86f)), haze, .30f);
         share(w, (from, to) -> {
             float[][] tall = new float[3][deep + 1];
             for (int i = 0; i < 3; i++) heights(tall[i], (from - 2 + i * 2) / (float) w, deep, open, px, py, peak, second);
             float[] a = tall[0], b = tall[1], d = tall[2];
             for (int x = from; x < to; x++) {
+                float cover = 0;
+                int ahead = 0;
                 if (x > from) {  // Three columns are kept, two apart, so slopes come from real neighbors.
                     if ((x - from) % 2 == 0) {
                         float[] kept = a;
@@ -368,13 +324,24 @@ class Scene {
                     color = add(color, times(ground, sky[1]), .24f);
                     float fog = 1 - (float) Math.exp(-(z - 1.15f) * .40f), mist = (float) Math.exp(-tallness * 10) * .55f;
                     color = mix(color, haze, held(fog + mist * (1 - fog)));
-                    boolean first = last == 0 && before == shore;  // The near bank: fade it into the mist, or it shows as stripes.
-                    int top = Math.max(0, (int) Math.ceil(y)), end = Math.min((int) shore, (int) Math.ceil(before));
-                    for (int row = top; row < end; row++) dots[row * w + x] = first ? mix(near, haze, .8f * (row - top) / (end - top + 1)) : last == 0 ? color : mix(color, last, (row - top) / (float) (end - top + 1));
-                    if (top > 0 && top <= end) dots[(top - 1) * w + x] = mix(dots[(top - 1) * w + x], first ? near : color, top - y);  // Soft edge.
+                    boolean first = last == 0 && before == shore;  // The near bank fades into the mist, or it shows as stripes.
+                    int top = Math.max(0, (int) Math.ceil(y)), end = Math.min(this.shore, (int) Math.ceil(before));
+                    for (int row = top; row < end; row++) {
+                        int now = first ? mix(mix(color, near, .80f), near, (row - top) / (20 * u)) : last == 0 ? color : mix(color, last, (row - top) / (float) (end - top + 1));
+                        if (!first) now = mix(now, 0x10183a, held((noise(x * .11f, row * .16f) + noise(x * .29f, row * .33f) - .95f) * (season == 0 ? .07f : .20f)) * (1 - .6f * night));
+                        now = mix(now, haze, .72f * ease(shore - 120 * u, shore - 10 * u, row));
+                        // The row where a nearer ridge ends is shared, so the edge is smooth.
+                        dots[row * w + x] = row == end - 1 && cover > 0 ? mix(now, ahead, cover) : now;
+                    }
+                    if (top < end) {
+                        cover = top - y;
+                        ahead = color;
+                    }
                     before = y;
                     last = color;
                 }
+                int rim = Math.max(0, (int) Math.ceil(before)) - 1;
+                if (rim >= 0 && cover > 0) dots[rim * w + x] = fade(ahead, cover);
             }
         });
     }
@@ -391,8 +358,9 @@ class Scene {
             float shape = .30f + .72f * (float) Math.exp(-one * one) + .40f * (float) Math.exp(-two * two);
             float rises = ease(1.12f, 2.75f, z);
             float hills = land(x * 1.55f + px, z * 1.55f + py, 9);
-            float tall = (hills * 1.04f - .10f) * (.10f + .95f * shape * rises) - .012f + .05f * ease(1.12f, 1.3f, z);
-            if (tall > .70f) tall = .70f + (tall - .70f) * .55f;
+            float tall = (hills * 1.0f - .09f) * (.10f + .95f * shape * rises) - .012f + .05f * ease(1.12f, 1.3f, z);
+            tall += (cloudy(x * 8.3f + 5, z * 8.3f, 4) - .47f) * .20f * tall * rises;  // Crags
+            if (tall > .50f) tall = .50f + .30f * (1 - (float) Math.exp(-(tall - .50f) / .30f));  // High peaks stay broad.
             into[k] = Math.max(tall, .030f + .012f * noise(x * 6, 77));
         }
     }
@@ -424,6 +392,16 @@ class Scene {
         tree.close();
         p.setColor(fade(color, 1));
         c.drawPath(tree, p);
+        if (s > 40 * u) {
+            p.setStrokeCap(Paint.Cap.ROUND);
+            int bright = mix(color, times(season == 3 ? 0x8a8a52 : 0x7fa088, light), .34f), deepest = mix(color, 0x000000, .30f);
+            for (int i = 1; i < rows; i++) for (int way = -1; way <= 1; way += 2) for (int k = 0; k < 3; k++) {
+                float t = (i + 1f) / rows, wide = (way > 0 ? right : left)[i], yy = y - s * (1 - t * .95f), from = between(.05f, .45f), to = from + between(.25f, .5f);
+                p.setStrokeWidth(Math.max(.8f, s * between(.003f, .007f)));
+                p.setColor(fade(way == side ? bright : deepest, between(.25f, .7f)));
+                c.drawLine(x + lean * (1 - t) + way * wide * from, yy - s * between(.012f, .03f), x + lean * (1 - t) + way * wide * Math.min(1, to), yy + s * between(-.004f, .016f), p);
+            }
+        }
         if (snowy <= 0) return;
         p.setStrokeCap(Paint.Cap.ROUND);
         int white = mix(color, mix(times(0xf4f8ff, light), dim, .18f), snowy);
@@ -464,7 +442,7 @@ class Scene {
     }
 
     void shoreline() {
-        float shore = h * SHORE;
+        float shore = this.shore;
         // Mist lies on the water in front of the mountains.
         shader(new LinearGradient(0, shore - 120 * u, 0, shore, fade(sky[4], 0), fade(sky[4], .55f), Shader.TileMode.CLAMP));
         c.drawRect(0, shore - 120 * u, w, shore, p);
@@ -499,26 +477,52 @@ class Scene {
     }
 
     void cabin() {
-        float x = w * house(), y = h * SHORE - 4 * u, s = 44 * u;
+        float x = w * house(), y = h * SHORE - 4 * u, s = 48 * u;
         boolean lamps = night > 0 || low > .55f;
-        p.setColor(fade(times(0x7a5444, mix(dim, light, .55f)), 1));
-        c.drawRect(x - s * .6f, y - s * .52f, x + s * .6f, y, p);
-        p.setColor(fade(times(0x5d4a48, mix(dim, light, .5f)), 1));
-        c.drawRect(x + s * .24f, y - s * 1.16f, x + s * .38f, y - s * .7f, p);
-        smokeX = x + s * .31f;
-        smokeY = y - s * 1.2f;
+        // A storybook cottage: nothing in it is straight.
+        int wall = times(0xc9a184, mix(dim, light, .55f)), wood = times(0x6a4538, mix(dim, light, .5f)), roofing = times(season == 0 ? 0xf6f9ff : 0x9a5a48, mix(dim, light, .72f));
+        Path stack = new Path();
+        stack.moveTo(x + s * .20f, y - s * .7f);
+        stack.quadTo(x + s * .27f, y - s * 1.0f, x + s * .22f, y - s * 1.24f);
+        stack.quadTo(x + s * .32f, y - s * 1.31f, x + s * .42f, y - s * 1.24f);
+        stack.quadTo(x + s * .38f, y - s * 1.0f, x + s * .44f, y - s * .6f);
+        stack.close();
+        p.setColor(fade(wood, 1));
+        c.drawPath(stack, p);
+        smokeX = x + s * .32f;
+        smokeY = y - s * 1.32f;
+        Path body = new Path();
+        body.moveTo(x - s * .54f, y);
+        body.cubicTo(x - s * .66f, y - s * .25f, x - s * .60f, y - s * .5f, x - s * .50f, y - s * .62f);
+        body.lineTo(x + s * .50f, y - s * .62f);
+        body.cubicTo(x + s * .60f, y - s * .5f, x + s * .66f, y - s * .25f, x + s * .54f, y);
+        body.quadTo(x, y + s * .05f, x - s * .54f, y);
+        p.setColor(fade(wall, 1));
+        c.drawPath(body, p);
         Path roof = new Path();
-        roof.moveTo(x - s * .78f, y - s * .46f);
-        roof.lineTo(x - s * .40f, y - s * 1.02f);
-        roof.lineTo(x + s * .40f, y - s * 1.02f);
-        roof.lineTo(x + s * .78f, y - s * .46f);
-        roof.close();
-        p.setColor(fade(times(season == 0 ? 0xf6f9ff : 0x5a3a38, mix(dim, light, .66f)), 1));
+        roof.moveTo(x - s * .88f, y - s * .40f);
+        roof.cubicTo(x - s * .58f, y - s * .52f, x - s * .44f, y - s * 1.10f, x - s * .04f, y - s * 1.16f);
+        roof.cubicTo(x + s * .40f, y - s * 1.14f, x + s * .56f, y - s * .54f, x + s * .88f, y - s * .40f);
+        roof.cubicTo(x + s * .70f, y - s * .30f, x + s * .56f, y - s * .42f, x + s * .40f, y - s * .44f);
+        roof.cubicTo(x + s * .16f, y - s * .50f, x - s * .16f, y - s * .50f, x - s * .40f, y - s * .44f);
+        roof.cubicTo(x - s * .56f, y - s * .42f, x - s * .70f, y - s * .30f, x - s * .88f, y - s * .40f);
+        p.setColor(fade(roofing, 1));
         c.drawPath(roof, p);
-        for (float a : new float[]{-.34f, 0, .34f}) {
-            p.setColor(fade(lamps ? 0xffd488 : times(0x8fa9bd, light), 1));
-            c.drawRect(x + (a - .09f) * s, y - s * .36f, x + (a + .09f) * s, y - s * (a == 0 ? 0 : .14f), p);
+        int pane = lamps ? 0xffd488 : times(0xa9c2d4, light);
+        for (int k = -1; k <= 1; k += 2) {
+            p.setColor(fade(wood, 1));
+            c.drawCircle(x + k * s * .36f, y - s * .24f, s * .115f, p);
+            p.setColor(fade(pane, 1));
+            c.drawCircle(x + k * s * .36f, y - s * .24f, s * .085f, p);
         }
+        Path door = new Path();
+        door.moveTo(x - s * .12f, y + s * .02f);
+        door.cubicTo(x - s * .14f, y - s * .46f, x + s * .14f, y - s * .46f, x + s * .12f, y + s * .02f);
+        door.close();
+        p.setColor(fade(times(0x4f7f78, mix(dim, light, .6f)), 1));
+        c.drawPath(door, p);
+        p.setColor(fade(pane, 1));
+        c.drawCircle(x, y - s * .225f, s * .05f, p);
         if (lamps) glow(x, y - s * .25f, s * 3.4f, 0xffb050, .42f);
         if (month == 12 || month == 1 && day < 7) christmas(x - side * s * 1.75f, y + u, s * 1.9f);
     }
@@ -535,30 +539,6 @@ class Scene {
         glow(x, y - tall, 22 * u, 0xffe6a0, .95f);
         p.setColor(0xfffff6d8);
         c.drawCircle(x, y - tall, 2.6f * u, p);
-    }
-
-    /** The lake is the picture above it, upside down, stirred by small waves. */
-    void water() {
-        int shore = (int) (h * SHORE), deepest = mix(sky[5], sky[1], .30f);
-        int[] above = new int[w * shore];
-        System.arraycopy(dots, 0, above, 0, above.length);
-        share(h - shore, (from, to) -> {
-            for (int y = from; y < to; y++) {
-                float near = y / (float) (h - shore), wave = 26 / (near * 2.2f + .10f);
-                for (int x = 0; x < w; x++) {
-                    float ripple = noise(x * .012f / (.25f + near) + 5, y * .42f / (.35f + near)) - .5f, fine = noise(x * .05f / (.3f + near), y * 1.1f / (.4f + near) + 40) - .5f;
-                    int sx = Math.max(0, Math.min(w - 1, (int) (x + (ripple * 16 + fine * 9) * (.12f + near) * u)));
-                    float up = y * 1.12f + (ripple * 34 + fine * 12) * near * u + 1;
-                    int a = Math.max(0, Math.min(shore - 1, shore - 1 - (int) up)), b = Math.max(0, Math.min(shore - 1, a - 1 - (int) (near * 9 * u)));
-                    int seen = mix(above[a * w + sx], above[b * w + sx], .5f);
-                    int color = mix(times(seen, 0xe6ecf4), deepest, .10f + .42f * near + ripple * .16f);
-                    float off = Math.abs(x - sunX) / (h * (.035f + .10f * near)), sparkle = ease(.60f, .82f, noise(x * .035f / (.2f + near), y * .8f / (.3f + near) + 9)) * (float) Math.exp(-off * off);
-                    color = add(color, sun, sparkle * (night > .75f ? .55f : .30f + .45f * low) * (1 - near * .4f));
-                    if (y < 5) color = mix(mix(sky[4], color, .45f), color, y / 5f);
-                    dots[(shore + y) * w + x] = color;
-                }
-            }
-        });
     }
 
     void foreground() {
@@ -603,25 +583,5 @@ class Scene {
             p.setColor(fade(mix(0xf08a28, 0xa84a10, Math.abs(j) * .3f), 1));
             c.drawOval(new RectF(x + j * s * .42f - s * .5f, y - s * .8f, x + j * s * .42f + s * .5f, y + s * .7f), p);
         }
-    }
-
-    /** Darkens the edges a little, so white words can be read, and adds fine grain so the sky has no bands. */
-    void finish() {
-        shader(new LinearGradient(0, 0, 0, h * .30f, fade(sky[5], .38f), fade(sky[5], 0), Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h * .30f, p);
-        shader(new LinearGradient(0, h * .74f, 0, h, fade(sky[5], 0), fade(sky[5], .50f), Shader.TileMode.CLAMP));
-        c.drawRect(0, h * .74f, w, h, p);
-        p.setShader(null);
-        bitmap.getPixels(dots, 0, w, 0, 0, w, h);
-        share(h, (from, to) -> {
-            int grain = from * 7919 + 13;
-            for (int i = from * w; i < to * w; i++) {
-                grain = grain * 1103515245 + 12345;
-                int d = (grain >> 16 & 7) - 3, now = dots[i];
-                int red = (now >> 16 & 255) + d, green = (now >> 8 & 255) + d, blue = (now & 255) + d;
-                dots[i] = 0xff000000 | Math.max(0, Math.min(255, red)) << 16 | Math.max(0, Math.min(255, green)) << 8 | Math.max(0, Math.min(255, blue));
-            }
-        });
-        bitmap.setPixels(dots, 0, w, 0, 0, w, h);
     }
 }

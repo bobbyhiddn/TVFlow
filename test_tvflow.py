@@ -274,7 +274,7 @@ class HomeScreen(Cleaning):
         tvhome.link(self.tv(), "Garden", "http://192.0.2.10:8790/tv")
         tvhome.apps(self.tv(), ["Garden"])
         self.assertEqual(tvhome.value(self.fake.settings, "hide"), ["com.netflix.ninja"])
-        for bad in ({"season": "monsoon"}, {"nonsense": "1"}, {"landscape": "x"}):
+        for bad in ({"season": "monsoon"}, {"nonsense": "1"}, {"landscape": "x"}, {"event": "traffic"}, {"skip": "soon"}):
             with self.assertRaises(tvclean.Trouble):
                 tvhome.choose(self.tv(), **bad)
 
@@ -283,6 +283,11 @@ class HomeScreen(Cleaning):
         for key, values in tvhome.CHOICES.items():
             if key != "south":
                 self.assertEqual(re.findall(r'"([^"]*)"', re.search(rf'\{{"{key}", "[^"]+", (.*?)\}}', code)[1])[::2], values.split(), key)
+        show = (server.ROOT / "templates" / "home" / "src" / "tv" / "flow" / "home" / "Show.java").read_text()
+        events = re.findall(r'"(\w+)"', re.search(r"ALL = \{(.*?)\}", show)[1])
+        self.assertEqual(["auto", *events], tvhome.CHOICES["event"].split())
+        for event in events:
+            self.assertIn(f'case "{event}": ', show)
         self.assertNotIn("uses-permission", (server.ROOT / "templates" / "home" / "AndroidManifest.xml").read_text())
 
 
