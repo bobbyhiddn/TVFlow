@@ -13,6 +13,7 @@ from pathlib import Path
 import server
 import tvclean
 
+SHELL = "tv.flow.shell"  # Our own full-screen window for web apps, in shell/
 APP, SETUP = "tv.flow.home", "com.google.android.tungsten.setupwraith"
 RESOLVE = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
 STOCK = ("com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher")
@@ -31,14 +32,14 @@ def source_folder():
     return own if (own / "AndroidManifest.xml").exists() else server.ROOT / "templates" / "home"
 
 
-def build():
+def build(source=None, name="home"):
     """The app as an APK in state/, signed with a key made here that never leaves this computer."""
     sdk = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Android" / "Sdk")
     tools, jar = newest(sdk / "build-tools"), newest(sdk / "platforms") / "android.jar"
     java = [shutil.which(t, path=os.pathsep.join([os.path.join(os.environ.get("JAVA_HOME", ""), "bin"), os.environ.get("PATH", "")])) for t in ("javac", "keytool")]
     if not all(java):
         raise tvclean.Trouble("Install a Java development kit first, or set JAVA_HOME.")
-    source, key, out = source_folder(), server.STATE / "home.keystore", server.STATE / "home.apk"
+    source, key, out = source or source_folder(), server.STATE / "home.keystore", server.STATE / f"{name}.apk"
     server.STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     def run(*command):
@@ -124,7 +125,20 @@ def link(tv, name, url=None):
         if not re.fullmatch(r"https?://[^\s\"\\]+", url):
             raise tvclean.Trouble("Give the whole address, such as http://192.0.2.10:8790/tv")
         links.append({"name": name, "url": url})
-    choose(tv, links=links)
+    choose(tv, links=through(tv, links))
+
+
+def through(tv, links, shell=None):
+    """Pages on the home network open in our own window, if it is installed. Others open in the TV's browser."""
+    shell = SHELL in tv.packages("-e") if shell is None else shell
+    inside = r"https?://(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+[:/]"
+    return [{**{k: v for k, v in l.items() if l.get("app") != SHELL or k != "app"}, **({"app": SHELL} if shell and re.match(inside, l["url"] + "/") else {})} for l in links]
+
+
+def window(tv, on):
+    links = value(sent(tv), "links")
+    if links:
+        choose(tv, links=through(tv, links, on))
 
 
 def in_front(tv):

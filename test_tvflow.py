@@ -291,5 +291,14 @@ class HomeScreen(Cleaning):
         self.assertNotIn("uses-permission", (server.ROOT / "templates" / "home" / "AndroidManifest.xml").read_text())
 
 
+class Window(unittest.TestCase):
+    def test_only_home_pages_use_our_window(self):
+        import tvhome
+        links = [{"name": "A", "url": "http://192.168.1.4:8790/tv"}, {"name": "B", "url": "https://example.com/tv"}, {"name": "C", "url": "http://10.0.0.2/x", "app": "com.other"}, {"name": "D", "url": "http://192.168.1.4.example.com/"}]
+        on = tvhome.through(None, links, True)
+        self.assertEqual([l.get("app") for l in on], [tvhome.SHELL, None, tvhome.SHELL, None])
+        self.assertEqual([l.get("app") for l in tvhome.through(None, on, False)], [None] * 4)
+
+
 if __name__ == "__main__":
     unittest.main()

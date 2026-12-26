@@ -347,7 +347,9 @@ public class Main extends Activity {
             t.id = link.optString("url");
             t.name = link.optString("name", "Page");
             t.open = new Intent(Intent.ACTION_VIEW, Uri.parse(t.id));
-            if (!link.optString("app").isEmpty()) t.open.setPackage(link.optString("app"));
+            String app = link.optString("app");
+            if (app.equals("tv.flow.shell")) t.open.setClassName(app, app + ".Main");
+            else if (!app.isEmpty()) t.open.setPackage(app);
             all.add(t);
         }
         List<String> first = words(list("first"));

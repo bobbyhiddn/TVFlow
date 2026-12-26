@@ -24,4 +24,10 @@ Turn on developer options and network debugging on the TV, then:
 ./tvflow tv wake                  # clears the screensaver, but never turns the TV on
 ```
 
+### Without the browser
+
+`./tvflow shell on` installs a small app of our own that shows your web apps full screen. The remote's arrows, OK and Back reach the page as keys, there are no tabs or address bar, and the page stops when you leave it. It uses the TV's own web engine, so pages look the same, and it only opens addresses on the home network. It needs the same tools as [the Home screen](HOME.md). Tiles on that Home use it by themselves.
+
+Each app needs its key once more: `./tvflow tv open`. For another app, send its address through a pipe so the key stays out of your shell history: `some-command | ./tvflow shell open -`. `./tvflow shell off` goes back to the browser.
+
 Check with `tv shot` before you trust a layout: TV browsers have their own fonts and opinions. Network debugging gives full control of the TV, so turn it off if you do not need it.
