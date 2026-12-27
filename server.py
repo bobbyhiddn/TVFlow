@@ -32,7 +32,7 @@ PORT = int(os.environ.get("TVFLOW_PORT", "8780"))
 HOME_PORT = int(os.environ.get("TVFLOW_HOME_PORT", "8790"))
 PAGES = {"/tv": "tv.html", "/phone": "phone.html"}
 CODE = {"tvflow.js", "tv.js", "phone.js", "qr.js", "base.css"}
-SHARED = {".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".woff2"}  # App files a browser may load. Never .json or .py.
+SHARED = {".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".woff2", ".mp3"}  # App files a browser may load. Never .json or .py.
 
 
 
@@ -219,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", f"default-src 'self'; img-src 'self' data:; frame-ancestors {inside}")
+        self.send_header("Content-Security-Policy", f"default-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; frame-ancestors {inside}")
         self.end_headers()
         self.wfile.write(out)
 

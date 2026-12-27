@@ -1,0 +1,224 @@
+{
+  "place": "Nashville",
+  "headline": "Saturday, December 26",
+  "updated": "Example data. Run update_dashboard.py to refresh.",
+  "tiles": [
+    {
+      "value": "72\u00b0F",
+      "label": "Clear in Nashville, wind 4 mph"
+    },
+    {
+      "value": "4:45 PM",
+      "label": "sunset today"
+    },
+    {
+      "value": "10%",
+      "label": "rain chance tomorrow (0% today)"
+    }
+  ],
+  "coming": [
+    {
+      "when": "Fri Jan 15",
+      "what": "Example dated item"
+    }
+  ],
+  "verse": {
+    "text": "This is the day that the LORD has made; let us rejoice and be glad in it.",
+    "ref": "Psalm 118:24 (ESV)"
+  },
+  "alerts": [],
+  "forecast": [
+    {
+      "day": "Sat Dec 26",
+      "cond": "Clear",
+      "hi": "72\u00b0",
+      "lo": "48\u00b0",
+      "rain": "0%"
+    },
+    {
+      "day": "Sun Dec 27",
+      "cond": "Partly cloudy",
+      "hi": "68\u00b0",
+      "lo": "45\u00b0",
+      "rain": "10%"
+    }
+  ],
+  "sunmoon": "Sunrise 6:55 AM \u00b7 Sunset 4:45 PM \u00b7 Waxing crescent",
+  "calendar": [
+    {
+      "when": "Sun 9:00 AM",
+      "what": "Example calendar item"
+    }
+  ],
+  "countdowns": [
+    {
+      "days": 20,
+      "what": "Example dated item"
+    }
+  ],
+  "rivers": [
+    {
+      "name": "Example River at Example Gauge",
+      "flow": "420 cfs",
+      "gauge": "3.10 ft",
+      "when": "Sat 4:00 PM",
+      "wade": "Wadeable range"
+    }
+  ],
+  "genschedule": [
+    {
+      "dam": "Example Dam (Example River)",
+      "schedule": "12 AM-6 AM off; 6 AM-9 AM 1 unit; 9 AM-6 PM off; 6 PM-8 PM 1 unit; 8 PM-12 AM off"
+    }
+  ],
+  "news": [
+    {
+      "source": "Example Source",
+      "title": "Example headline. Run the updater for live stories.",
+      "link": "https://example.com/",
+      "paywall": ""
+    }
+  ],
+  "briefing": {
+    "stories": [
+      "Example top story one",
+      "Example top story two"
+    ],
+    "link": "example.com/weekly-roundup",
+    "qr": "/app/photos/roundup-qr.png",
+    "audio": [
+      {
+        "title": "Daily audio briefing (example)",
+        "src": "/app/daily.mp3"
+      },
+      {
+        "title": "Weekly roundup (example)",
+        "src": "/app/roundup.mp3"
+      }
+    ],
+    "cadence": "Example cadence note. Drop mp3 files in the app folder."
+  },
+  "faith": {
+    "reading": [
+      "Verse rotation day 1 of 14",
+      "Reading plan slot open for your selection"
+    ],
+    "church": "Your church",
+    "studies": [
+      {
+        "title": "Tabletalk daily devotional",
+        "sub": "Ligonier Ministries, Reformed",
+        "url": "https://learn.ligonier.org/devotionals",
+        "qr": "/app/photos/study-0.png"
+      },
+      {
+        "title": "Solid Joys daily devotional",
+        "sub": "Desiring God, John Piper",
+        "url": "https://www.desiringgod.org/solid-joys",
+        "qr": "/app/photos/study-1.png"
+      },
+      {
+        "title": "Monergism library",
+        "sub": "Reformed theology resources",
+        "url": "https://www.monergism.com/",
+        "qr": "/app/photos/study-2.png"
+      }
+    ]
+  },
+  "slides": [
+    {
+      "title": "Family photos",
+      "points": [
+        "Drop photos in the app photos folder, then list them here with an image path like photos/photo-1.jpg."
+      ],
+      "notes": "Photos advance every 20 seconds and act as the screensaver."
+    }
+  ],
+  "teams": [
+    {
+      "name": "Player 1",
+      "score": 0
+    },
+    {
+      "name": "Player 2",
+      "score": 0
+    }
+  ],
+  "home": {
+    "tiles": [
+      {
+        "big": "0",
+        "label": "Lights",
+        "sub": "example: 0 on, 0 off, 0 unresponsive"
+      },
+      {
+        "big": "0",
+        "label": "Smart plugs",
+        "sub": "example counts"
+      },
+      {
+        "big": "0",
+        "label": "Other devices",
+        "sub": "example counts"
+      },
+      {
+        "big": "0",
+        "label": "Responsive",
+        "sub": "of 0 devices"
+      }
+    ],
+    "note": "Example smart-home counts. Fill data.home.tiles from your own source."
+  },
+  "fleethealth": [
+    {
+      "name": "example-host",
+      "cores": 4,
+      "up_days": 12.0,
+      "load": 0.25,
+      "mem_used": 4096,
+      "mem_total": 16384,
+      "disk_used": 60,
+      "disk_total": 250
+    }
+  ],
+  "video": {
+    "id": "CLeZyIID9Bo",
+    "title": "Chill Lofi Mix"
+  },
+  "finance": {
+    "bars": [
+      {
+        "label": "Example card",
+        "value": 0,
+        "line": 1000
+      }
+    ],
+    "cash": [
+      {
+        "label": "Example account",
+        "value": 0
+      }
+    ],
+    "seriesLabels": [
+      "Series A",
+      "Series B"
+    ],
+    "history": [
+      {
+        "month": "Jan",
+        "a": 0,
+        "b": 0
+      }
+    ],
+    "accounts": [
+      {
+        "name": "Example account",
+        "balance": "$0.00"
+      }
+    ],
+    "notes": [
+      "Example only. The Finance screen is hidden from the menu; show it on purpose with ./tvflow show Finance."
+    ],
+    "updated": "never"
+  }
+}

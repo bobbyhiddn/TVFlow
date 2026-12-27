@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TVFlow: put an app on your TV, steer it from a phone, and change it while you talk.
 
-  tvflow new NAME [--template dashboard]   start an app in apps/NAME (templates: starter, dashboard, checklist, slideshow, scoreboard, home)
+  tvflow new NAME [--template dashboard]   start an app in apps/NAME (templates: starter, dashboard, checklist, slideshow, scoreboard, home, homedashboard)
   tvflow serve [NAME]                      run it
   tvflow link [tv|phone]                   the address to open on that device (it holds the key, so keep it private)
 
